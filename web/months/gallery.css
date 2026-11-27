@@ -50,3 +50,15 @@
   color: var(--month-light); background: var(--month-ink); border: 1px solid var(--month-light);
   border-radius: 2px; font-size: .78rem; pointer-events: none;
 }
+.month-touch-hint { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .scene[data-painting]:not([data-workspace],[data-stroke],[data-loading]) .month-touch-hint {
+    display: block; position: absolute; z-index: 4; width: max-content; max-width: 94%;
+    left: clamp(6em, var(--target-x), calc(100% - 6em)); top: calc(var(--target-y) - 16px);
+    transform: translate(-50%, -100%); pointer-events: none;
+    padding: 2px 7px; border-radius: 2px; background: color-mix(in srgb, var(--month-ink) 90%, transparent);
+    color: var(--month-light); font-size: .73rem;
+  }
+  .scene[data-painting] .month-touch-hint[data-below] { top: calc(var(--target-y) + 16px); transform: translateX(-50%); }
+  .scene[data-painting] .month-hint { display: none; }
+}
