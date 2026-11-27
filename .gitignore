@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+data/
+.env
+.env.*
+.venv/
+
+# Local design drafts and alternate artwork
+/设计参考/
+/会话交接-2026-11-23.md
+/web/raising/
+/web/fulcrum.webm
+/web/lift-frames.png
+/web/lift-settled.webp
+/web/lifting.mp4
+/web/raising.mp4
+/web/stone-upright.png
+/web/wall-east.webp
+/web/wall-west.webp
