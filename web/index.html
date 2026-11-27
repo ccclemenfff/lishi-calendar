@@ -29,16 +29,16 @@
 <div class="calendar-atmosphere" aria-hidden="true"></div>
 <div class="workspace-content">
 <header class="panel-header">
-  <div class="panel-heading"><p id="scene-caption"></p><h1 id="panel-title" tabindex="-1" autofocus>月历</h1></div>
-  <button id="close-panel" class="icon-button" type="button" aria-label="返回画面">×</button>
+  <nav class="panel-nav" aria-label="切换功能">
+    <button type="button" data-pane="calendar">月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
+  </nav>
+  <button id="close-panel" class="icon-button" type="button" aria-label="返回画面" title="返回画面"><span aria-hidden="true">×</span></button>
 </header>
-<nav class="panel-nav" aria-label="切换功能">
-  <button type="button" data-pane="calendar">月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
-</nav>
+<h1 id="panel-title" tabindex="-1" autofocus>月历</h1>
 <div class="panel-body">
-<section id="calendar" aria-label="月历" hidden><div class="toolbar calendar-toolbar"><h2 id="month"></h2><div class="nav"><button id="prev" aria-label="上个月">‹</button><button id="today">今天</button><button id="next" aria-label="下个月">›</button></div></div>
+<section id="calendar" aria-label="月历" hidden><div class="toolbar calendar-toolbar"><div class="month-heading"><p id="calendar-year"></p><h2 id="month"></h2></div><div class="nav month-nav"><button id="prev" aria-label="上个月">‹</button><button id="today">今天</button><button id="next" aria-label="下个月">›</button></div></div>
 <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="days" class="days"></div>
-<div class="legend"><span><i></i>活动</span><span><i></i>任务截止</span><span><i></i>计划时段</span></div></section>
+<div class="calendar-foot"><button id="selected-day" type="button"><span id="selected-day-label"></span><span aria-hidden="true">→</span></button><div class="legend"><span><i></i>活动</span><span><i></i>任务截止</span><span><i></i>计划时段</span></div></div></section>
 <section id="agenda" class="agenda" aria-label="事项" hidden><div class="toolbar agenda-toolbar"><h2 id="agenda-title">事项</h2><div class="nav"><a class="calendar-export" href="/api/calendar.ics" download>导出 .ics</a><button id="add" class="dark">＋ 新建事项</button></div></div>
 <div class="filters"><button data-view="day" aria-pressed="true">当日</button><button data-view="all" aria-pressed="false">全部事项</button><button data-view="undated" aria-pressed="false">未定期</button><input id="filter" type="search" aria-label="搜索事项" placeholder="搜索事项"></div><div id="items"></div></section>
 <section id="assistant" class="chat" aria-label="通知整理对话" hidden><div class="chat-head"><div id="model-status" class="hint" role="status"></div><button id="new-chat" title="开始一段新的对话">新会话</button></div>

@@ -21,7 +21,6 @@ const sessionPath = () => "/api/sessions/"+session;
 const timeLabels = {due:"截止",start:"活动开始",end:"活动结束",planned_start:"计划开始",planned_end:"计划结束"};
 const monthScenes = {
   11: {
-    title: "立石",
     src: "/art",
     alt: "《立石》，五人合力抬起刻有圆环与点阵的石碑",
     size: [1678, 937],
@@ -30,12 +29,13 @@ const monthScenes = {
 };
 const panelTitles = {calendar:"月历", agenda:"事项", assistant:"通知助手"};
 const scene = $("scene"), panel = $("workspace-panel");
+const workspaceContent = panel.querySelector(".workspace-content");
 const sceneObjects = [...scene.querySelectorAll("[data-open]")];
 const paneButtons = [...panel.querySelectorAll("[data-pane]")];
 const liftFilm = $("lift-film");
 let currentScene;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let liftTimeout, closeTimer;
+let liftTimeout, closeTimer, liftFrame;
 let liftRun = 0;
 
 function showMonthScene(month) {
@@ -48,9 +48,7 @@ function showMonthScene(month) {
   scene.style.setProperty("--scene-image", 'url("' + next.src + '")');
   scene.style.setProperty("--scene-ratio", next.size[0] / next.size[1]);
 
-  panel.style.setProperty("--scene-image", 'url("' + next.src + '")');
   restorePainting();
-  $("scene-caption").textContent = "《" + next.title + "》";
 }
 
 function openPane(name, focusHeading = true) {
@@ -79,13 +77,17 @@ function showWorkspace() {
   clearTimeout(liftTimeout);
   if (!panel.open || panel.dataset.stage === "closing") return;
   panel.dataset.stage = "visible";
+  scene.dataset.workspace = "";
+  workspaceContent.inert = false;
   $("panel-title").focus({preventScroll:true});
 }
 
 function restorePainting() {
   ++liftRun;
   clearTimeout(liftTimeout);
-  liftFilm.onplaying = liftFilm.onended = liftFilm.onerror = null;
+  if (liftFrame != null) liftFilm.cancelVideoFrameCallback(liftFrame);
+  liftFrame = null;
+  liftFilm.onplaying = liftFilm.onended = liftFilm.onerror = liftFilm.ontimeupdate = null;
   liftFilm.pause();
   delete scene.dataset.playing;
 }
@@ -95,28 +97,38 @@ function warmCalendar() {
   if (liftFilm.getAttribute("src") !== currentScene.liftClip) liftFilm.src = currentScene.liftClip;
 }
 
-function liftCalendar() {
+function liftCalendar(keyboard = false) {
   if (panel.open) return;
-  if (reducedMotion.matches || !currentScene.liftClip) {
+  if (keyboard || reducedMotion.matches || !currentScene.liftClip) {
     openPane("calendar");
     return;
   }
   warmCalendar();
   const run = ++liftRun;
   panel.dataset.stage = "lifting";
+  workspaceContent.inert = true;
   openPane("calendar", false);
   panel.focus();
   const active = () => run === liftRun && panel.dataset.stage === "lifting";
   const finish = () => {
     if (!active()) return;
-    liftFilm.pause();
+    if (!scene.hasAttribute("data-playing")) liftFilm.pause();
     showWorkspace();
+  };
+  const nearEnd = time => Number.isFinite(liftFilm.duration) && liftFilm.duration - time <= .27;
+  const followFrame = (_, frame) => {
+    liftFrame = null;
+    if (!active()) return;
+    if (nearEnd(frame.mediaTime)) finish();
+    else liftFrame = liftFilm.requestVideoFrameCallback(followFrame);
   };
   liftFilm.onplaying = () => {
     if (!active()) return;
     scene.dataset.playing = "";
+    if (liftFilm.requestVideoFrameCallback) liftFrame = liftFilm.requestVideoFrameCallback(followFrame);
+    else liftFilm.ontimeupdate = () => { if (nearEnd(liftFilm.currentTime)) finish(); };
     clearTimeout(liftTimeout);
-    liftTimeout = setTimeout(finish, 2800);
+    liftTimeout = setTimeout(finish, Math.max(2800, (liftFilm.duration || 0) * 1000 + 250));
   };
   liftFilm.onended = finish;
   liftFilm.onerror = finish;
@@ -126,14 +138,9 @@ function liftCalendar() {
 }
 
 reducedMotion.addEventListener("change", e => {
-  if (e.matches && panel.dataset.stage === "lifting") {
+  if (e.matches && (panel.dataset.stage === "lifting" || scene.hasAttribute("data-playing"))) {
     restorePainting();
-    showWorkspace();
-  }
-});
-panel.addEventListener("transitionend", e => {
-  if (e.target === panel && !e.pseudoElement && e.propertyName === "opacity" && panel.dataset.stage === "visible") {
-    restorePainting();
+    if (panel.dataset.stage === "lifting") showWorkspace();
   }
 });
 
@@ -141,13 +148,15 @@ function closeWorkspace() {
   if (!panel.open || panel.dataset.stage === "closing") return;
   clearTimeout(liftTimeout);
   panel.dataset.stage = "closing";
+  workspaceContent.inert = true;
+  delete scene.dataset.workspace;
   restorePainting();
   if (reducedMotion.matches) panel.close();
-  else closeTimer = setTimeout(() => panel.close(), 560);
+  else closeTimer = setTimeout(() => panel.close(), 280);
 }
 
-function activateObject(name) {
-  if (name === "calendar") liftCalendar();
+function activateObject(name, keyboard = false) {
+  if (name === "calendar") liftCalendar(keyboard);
   else openPane(name);
 }
 
@@ -163,23 +172,23 @@ for (const object of sceneObjects) {
   object.addEventListener("keydown", event => {
     if (event.key !== " " && event.key !== "Enter") return;
     event.preventDefault();
-    if (!event.repeat) activateObject(object.dataset.open);
+    if (!event.repeat) activateObject(object.dataset.open, true);
   });
 }
 for (const button of paneButtons) button.onclick = () => openPane(button.dataset.pane, false);
 $("close-panel").onclick = closeWorkspace;
 panel.addEventListener("cancel", event => { event.preventDefault(); closeWorkspace(); });
 panel.addEventListener("close", () => {
+  if (panel.open) return;
   clearTimeout(liftTimeout);
   clearTimeout(closeTimer);
   delete panel.dataset.stage;
+  delete scene.dataset.workspace;
+  workspaceContent.inert = false;
   restorePainting();
 });
 panel.addEventListener("click", event => {
-  if (event.target !== panel) return;
-  const bounds = panel.getBoundingClientRect();
-  if (event.clientX < bounds.left || event.clientX >= bounds.right ||
-      event.clientY < bounds.top || event.clientY >= bounds.bottom) closeWorkspace();
+  if (event.target === panel) closeWorkspace();
 });
 
 async function api(path, method = "GET", data) {
@@ -223,7 +232,12 @@ function shiftMonth(by) {
 }
 function renderCalendar() {
   const d = localDate(selected);
-  $("month").textContent = d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月";
+  $("calendar-year").textContent = d.getFullYear() + " 年";
+  $("month").textContent = new Intl.DateTimeFormat("zh-CN", {month:"long"}).format(d);
+  const count = items.filter(item => marks(item, selected).length).length;
+  const dateLabel = new Intl.DateTimeFormat("zh-CN", {month:"long", day:"numeric"}).format(d);
+  $("selected-day-label").textContent = dateLabel + (count ? " · " + count + " 项" : " · 无事项");
+  $("selected-day").setAttribute("aria-label", "查看" + dateLabel + "事项");
   showMonthScene(d.getMonth()+1);
   const first = new Date(d.getFullYear(),d.getMonth(),1,12);
   const today = shanghai();
@@ -238,7 +252,7 @@ function renderCalendar() {
     b.classList.toggle("off",cursor.getMonth()!==d.getMonth());
     b.classList.toggle("current",key===today); b.classList.toggle("selected",key===selected);
     b.setAttribute("aria-label",key+(types.size?" 有事项":"")); b.setAttribute("aria-pressed",key===selected);
-    b.append(el("span",cursor.getDate()));
+    b.append(el("span",cursor.getDate(),"day-number"));
     const dots = el("span",undefined,"dots");
     for (const type of types) dots.append(el("i",undefined,type));
     b.append(dots);
@@ -288,6 +302,7 @@ async function openReferencedItem(id, edit = false) {
 $("prev").onclick = () => shiftMonth(-1);
 $("next").onclick = () => shiftMonth(1);
 $("today").onclick = () => chooseDay(shanghai());
+$("selected-day").onclick = () => { chooseDay(selected); openPane("agenda"); };
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setCalendarView(b.dataset.view));
 $("filter").oninput = renderList;
 
