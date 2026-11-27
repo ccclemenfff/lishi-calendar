@@ -1,17 +1,28 @@
-# 月份画面来源
+# 十二个月的画面与入场动作
 
-下列新画面采用开放馆藏的公版图像，在本地制作桌面与竖屏构图。参考编号对应项目里的「设计参考/画风」。十一月沿用《立石》及参考 01 黑白铜版画。
+![十二个月桌面首页的浏览器截图](overview.webp)
 
-| 月份 | 画面与处理 | 馆藏原作 |
-| --- | --- | --- |
-| 1 | 浮世绘雪路，保留木版套色、雪面留白与行人的重心 | 广重，[Evening Snow at Uchikawa](https://www.clevelandart.org/art/1940.987)，Cleveland Museum of Art，CC0 |
-| 2 | 参考 02 蓝铅笔分镜，把建筑全景、远塔和拱门分成三个蓝色镜头 | 卡纳莱托，[Capriccio: A Palace with a Courtyard by the Lagoon](https://www.clevelandart.org/art/1930.23)，Cleveland Museum of Art，CC0 |
-| 3 | 植物蓝晒，以羊齿叶片的接触印相构成横、竖两张感光纸 | [Scolopendrium Vulgare](https://www.clevelandart.org/art/1995.26)，Cleveland Museum of Art，CC0 |
-| 4 | 拉贾斯坦细密画，围绕庭中人与孔雀取景 | [Woman Addressing a Peacock](https://www.clevelandart.org/art/2018.159)，Cleveland Museum of Art，CC0 |
-| 5 | 参考 03 冷色生态插画，以青绿色阶重绘绢本荷塘中的白鹭、荷梗与莲蓬 | [Lotuses, Insects, and Birds](https://www.clevelandart.org/art/1985.18)，Cleveland Museum of Art，CC0 |
-| 6 | 铅条彩色玻璃，撷取窗内透光的风景 | [Hinds House Window](https://www.clevelandart.org/art/1966.432)，Cleveland Museum of Art，CC0 |
-| 7 | 参考 04 厚涂油画，以麦田、柏树和云层的笔触引导风向 | 梵高，[Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535)，The Metropolitan Museum of Art，Open Access |
-| 8 | 透明水彩，少年、船锚和坡岸构成支点 | 温斯洛·霍默，[Boy with Anchor](https://www.clevelandart.org/art/1954.128)，Cleveland Museum of Art，CC0 |
-| 9 | 参考 06 丝网印刷拼贴，从彩色石版画提取蓝墨、珊瑚红与纸色，制作分版和局部放大 | 图卢兹-洛特雷克，[May Milton](https://www.clevelandart.org/art/1952.10)，Cleveland Museum of Art，CC0 |
-| 10 | 刺绣拼布，截取丝绸碎片和针脚交接处 | [Crazy Quilt](https://www.clevelandart.org/art/2000.63)，Cleveland Museum of Art，CC0 |
-| 12 | 参考 05 古典蛋彩画，取金地、光环与两侧乐师 | [Coronation of the Virgin](https://www.clevelandart.org/art/1929.920)，Cleveland Museum of Art，CC0 |
+新增月份采用馆藏开放图像制作，横向与竖向各有独立取景。参考 01–06 来自项目的「设计参考/画风」文件夹。
+
+| 月份 | 主画与画风 | 视觉参考与主画来源 | 从画面进入月历 | 界面纸色 / 强调色 | 浏览器验收 |
+| --- | --- | --- | --- | --- | --- |
+| 一月 | 内川暮雪 · 浮世绘木版 | 广重，[Evening Snow at Uchikawa](https://www.clevelandart.org/art/1940.987) | 沿雪路划行，两名行人移步，留下脚印 | 雪灰 / 河蓝 | 通过 |
+| 二月 | 潟湖分镜 · 蓝铅笔三联画 | 参考 02，以卡纳莱托的[潟湖庭院建筑画](https://www.clevelandart.org/art/1930.23)重排全景、远塔与门廊 | 点拱门，铅笔线描出门洞，下一格推进到建筑细部 | 蓝白纸 / 铅蓝 | 通过 |
+| 三月 | 蕨叶感光纸 · 植物蓝晒 | 安娜·阿特金斯，[Scolopendrium Vulgare](https://www.clevelandart.org/art/1995.26) | 按住长叶，显影边缘随按住时间扫过感光纸 | 雾蓝 / 普鲁士蓝 | 通过 |
+| 四月 | 庭中孔雀 · 印度细密画 | [Woman Addressing a Peacock](https://www.clevelandart.org/art/2018.159) | 点雀屏，尾羽摆开，羽眼依次闪亮 | 杏纸 / 胭脂 | 通过 |
+| 五月 | 荷塘浅水 · 冷色生态插画 | 参考 03，将绢本[荷花、昆虫与水鸟](https://www.clevelandart.org/art/1985.18)转为冷青色阶 | 点白鹭脚边，涟漪逐圈折射荷梗与水面 | 青瓷 / 荷绿 | 通过 |
+| 六月 | 窗里的黄昏 · 铅条彩窗 | [Hinds House Window](https://www.clevelandart.org/art/1966.432) | 点琥珀玻璃，暖光依次透过相邻窗格 | 蜜蜡 / 橄榄绿 | 通过 |
+| 七月 | 麦地的风 · 厚涂油画 | 参考 04，梵高，[Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535) | 拂过麦穗，前景笔触随风起伏，地平线稳定 | 麦纸 / 柏绿 | 通过 |
+| 八月 | 海边起锚 · 透明水彩 | 温斯洛·霍默，[Boy with Anchor](https://www.clevelandart.org/art/1954.128) | 向上提锚，锚爪绕支点抬升，碎沙落下 | 海雾灰 / 岩蓝 | 通过 |
+| 九月 | 舞台套色 · 丝网印刷拼贴 | 参考 06，从图卢兹-洛特雷克的石版画 [May Milton](https://www.clevelandart.org/art/1952.10) 提取色版和局部特写 | 横移舞裙的印版，红墨和蓝墨错位后套准 | 奶油纸 / 砖红 | 通过 |
+| 十月 | 百衲针脚 · 丝绒刺绣拼布 | [Crazy Quilt](https://www.clevelandart.org/art/2000.63) | 斜拉蓝花绸片，沿针脚翻起一角，露出衬布 | 粉灰 / 桑葚紫 | 通过 |
+| 十一月 | 立石 · 黑白铜版画 | 已用参考 01，沿用项目原画与撬动镜头 | 点石碑，人物压杠、扶碑、推进石楔 | 原有暖纸 / 石绿 | 通过，与原版对照 |
+| 十二月 | 金地乐章 · 金箔蛋彩 | 参考 05，[Coronation of the Virgin](https://www.clevelandart.org/art/1929.920) | 轻拭圣母光环，一道金光沿金箔表面掠过 | 羊皮纸 / 古金棕 | 通过 |
+
+七月的原作来自大都会艺术博物馆 Open Access。其余十个新增月份采用克利夫兰艺术博物馆以 CC0 开放的原作。二月、五月和九月另做了分镜、色阶或套色处理。
+
+## 验收范围
+
+在 Chrome 桌面 1440 × 900 和移动设备模拟 390 × 844 下逐月实测。每个尺寸、每个月都通过画中物件进入月历、通知助手和事项，并分别通过键盘和「减少动态效果」重测这三个入口。移动端使用触控输入，另测长按释放、触控取消、返回画面和旋转后重新取景。
+
+对照修改前的页面，按月核对三个功能页主要组件的位置、尺寸和字体。十一月首页与月历在两种尺寸下的截图均与修改前像素一致。跨年、连续切月、周视图跨月和刷新恢复后的画面与界面配色均对应所选月份。项目回归命令 `python -m unittest -v test_app` 通过。
