@@ -38,12 +38,13 @@
 <div class="panel-body">
 <section id="calendar" aria-label="月历" hidden><div class="toolbar calendar-toolbar"><div class="month-heading"><p id="calendar-year"></p><h2 id="month"></h2></div><div class="nav month-nav"><button id="prev" aria-label="上个月">‹</button><button id="today">今天</button><button id="next" aria-label="下个月">›</button></div></div>
 <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="days" class="days"></div>
-<div class="calendar-foot"><button id="selected-day" type="button"><span id="selected-day-label"></span><span aria-hidden="true">→</span></button><div class="legend"><span><i></i>活动</span><span><i></i>任务截止</span><span><i></i>计划时段</span></div></div></section>
-<section id="agenda" class="agenda" aria-label="事项" hidden><div class="toolbar agenda-toolbar"><h2 id="agenda-title">事项</h2><div class="nav"><a class="calendar-export" href="/api/calendar.ics" download>导出 .ics</a><button id="add" class="dark">＋ 新建事项</button></div></div>
-<div class="filters"><button data-view="day" aria-pressed="true">当日</button><button data-view="all" aria-pressed="false">全部事项</button><button data-view="undated" aria-pressed="false">未定期</button><input id="filter" type="search" aria-label="搜索事项" placeholder="搜索事项"></div><div id="items"></div></section>
-<section id="assistant" class="chat" aria-label="通知整理对话" hidden><div class="chat-head"><div id="model-status" class="hint" role="status"></div><button id="new-chat" title="开始一段新的对话">新会话</button></div>
+<div class="calendar-foot"><button id="selected-day" type="button"><span id="selected-day-label"></span><span aria-hidden="true">→</span></button><div class="legend"><span><i></i>活动</span><span><i></i>截止</span><span><i></i>计划</span></div></div></section>
+<section id="agenda" class="agenda" aria-labelledby="agenda-title" hidden><header class="section-head"><div><p id="agenda-context" class="section-meta"></p><h2 id="agenda-title" class="section-title">事项</h2></div><div class="nav section-actions"><a class="calendar-export" href="/api/calendar.ics" title="下载 .ics 文件" download>导出日历</a><button id="add" class="dark">新建事项</button></div></header>
+<div class="filters"><div class="filter-views" role="group" aria-label="筛选事项"><button data-view="day" aria-pressed="true">当天</button><button data-view="all" aria-pressed="false">全部</button><button data-view="undated" aria-pressed="false">无日期</button></div><input id="filter" type="search" aria-label="搜索事项" placeholder="搜索事项"></div><div id="items"></div></section>
+<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="section-head"><div><p id="model-status" class="section-meta" role="status"></p><h2 id="assistant-heading" class="section-title">通知助手</h2></div><button id="new-chat" title="开启一段新对话">新对话</button></header>
+<details id="assistant-setup" hidden><summary>如何连接</summary><p>在项目目录运行 <code>python app.py --deepseek</code>，按提示输入密钥后刷新网页。</p></details>
 <div id="messages" role="log" aria-live="polite"></div>
-<form id="chat-form"><textarea id="message" aria-label="给通知助手发消息" placeholder="粘贴通知，或接着刚才的事项聊…" rows="3" maxlength="12000"></textarea><div class="send-row"><small>Ctrl / ⌘ + Enter</small><button id="send" class="dark">发送 ↑</button></div></form></section>
+<form id="chat-form"><textarea id="message" aria-label="给通知助手发消息" placeholder="粘贴通知、链接，或补充上一条事项" rows="3" maxlength="12000"></textarea><div class="send-row"><small>Ctrl / ⌘ + Enter 发送</small><button id="send" class="dark">发送</button></div></form></section>
 </div>
 </div>
 <div id="panel-notice" class="toast" role="status" hidden></div>

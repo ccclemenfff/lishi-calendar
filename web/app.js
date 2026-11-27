@@ -9,6 +9,8 @@ const el = (tag, text, cls) => {
 const shanghai = () => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Shanghai", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
 const dayKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
 const localDate = day => new Date(day+"T12:00:00");
+const dateText = new Intl.DateTimeFormat("zh-CN", {month:"long", day:"numeric"});
+const weekdayText = new Intl.DateTimeFormat("zh-CN", {weekday:"long"});
 const savedDay = localStorage.getItem("lishi.day");
 const savedView = localStorage.getItem("lishi.view");
 let selected = /^\d{4}-\d{2}-\d{2}$/.test(savedDay) && Number.isFinite(+localDate(savedDay)) ? savedDay : shanghai();
@@ -235,8 +237,8 @@ function renderCalendar() {
   $("calendar-year").textContent = d.getFullYear() + " 年";
   $("month").textContent = new Intl.DateTimeFormat("zh-CN", {month:"long"}).format(d);
   const count = items.filter(item => marks(item, selected).length).length;
-  const dateLabel = new Intl.DateTimeFormat("zh-CN", {month:"long", day:"numeric"}).format(d);
-  $("selected-day-label").textContent = dateLabel + (count ? " · " + count + " 项" : " · 无事项");
+  const dateLabel = dateText.format(d);
+  $("selected-day-label").textContent = dateLabel + (count ? " · " + count + " 项" : " · 暂无安排");
   $("selected-day").setAttribute("aria-label", "查看" + dateLabel + "事项");
   showMonthScene(d.getMonth()+1);
   const first = new Date(d.getFullYear(),d.getMonth(),1,12);
@@ -264,16 +266,53 @@ function renderCalendar() {
 function renderList() {
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
   const q = $("filter").value.trim().toLowerCase();
-  $("agenda-title").textContent = view==="all" ? "全部事项" : view==="undated" ? "未定期事项" :
-    localDate(selected).toLocaleDateString("zh-CN",{month:"long",day:"numeric"})+"事项";
   const subset = items.filter(i => (view==="all" || (view==="day" ? marks(i,selected).length :
     !i.due && !i.start && !i.planned_start)) && [i.title,i.location,i.notes].join(" ").toLowerCase().includes(q));
+  if (view === "day") {
+    const order = item => {
+      // Place date-only deadlines after timed entries without displaying a time for them.
+      const times = {event:item.start, plan:item.planned_start, due:item.due === selected ? selected + "T24:00" : item.due};
+      return marks(item, selected).map(type => times[type]).sort()[0];
+    };
+    subset.sort((a, b) => order(a).localeCompare(order(b)));
+  }
+  const day = localDate(selected);
+  $("agenda-title").textContent = view==="all" ? "全部事项" : view==="undated" ? "无日期事项" : dateText.format(day);
+  const count = (q ? "匹配 " : "") + subset.length + " 项";
+  $("agenda-context").textContent = view==="day" ? weekdayText.format(day) + " · " + count : count;
   $("items").replaceChildren();
-  if (!subset.length) $("items").append(el("p",q?"没有匹配的事项。":"暂无事项。","empty-list"));
+  if (!subset.length) {
+    const empty = el("p", q ? "没有匹配的事项。" : {
+      day:"这一天还没有安排。", all:"还没有添加事项。", undated:"没有待安排日期的事项。"
+    }[view], "empty-list");
+    $("items").append(empty);
+  }
+  const showTime = value => {
+    const date = value.slice(0,10), time = value.slice(11);
+    if (date === selected && view === "day") return time || "全天";
+    const label = date.slice(0,4) === selected.slice(0,4) ? dateText.format(localDate(date)) : date;
+    return time ? label + " " + time : label;
+  };
+  const span = (start, end) => {
+    if (!end || start === end) return showTime(start);
+    const finish = end.length === 16 && start.slice(0,10) === end.slice(0,10) ? end.slice(11) : showTime(end);
+    return showTime(start) + "–" + finish;
+  };
   for (const i of subset) {
     const b = el("button",undefined,"item "+i.kind);
-    const times = Object.entries(timeLabels).filter(([k])=>i[k]).map(([k,label])=>label+" "+i[k].replace("T"," "));
-    b.append(el("strong",i.title),el("small",[i.kind==="event"?"活动":"任务",...times,i.location].filter(Boolean).join(" · ")));
+    const isEvent = i.kind === "event";
+    const timing = [];
+    if (i.start) timing.push(span(i.start, i.end));
+    if (i.due) timing.push(i.due === selected && view === "day" ? "当天截止" : "截止 " + showTime(i.due));
+    if (i.planned_start) timing.push("计划 " + span(i.planned_start, i.planned_end));
+    const type = el("span", isEvent ? "活动" : "任务", "item-type");
+    const content = el("span", undefined, "item-content");
+    content.append(el("strong", i.title));
+    const detail = [...timing, i.location].filter(Boolean).join(" · ");
+    if (detail) content.append(el("small", detail));
+    const chevron = el("span", "›", "item-open");
+    chevron.setAttribute("aria-hidden", "true");
+    b.append(type, content, chevron);
     b.onclick = () => openEditor(i); $("items").append(b);
   }
 }
@@ -478,7 +517,7 @@ function bubble(role, content, trace=[], drafts=[]) {
   box.append(el("div",content));
   if (trace.length) {
     const details = el("details",undefined,"trace"), list=el("ol");
-    details.append(el("summary","工具执行记录 · "+trace.length));
+    details.append(el("summary","处理记录 · "+trace.length));
     for (const step of trace) {
       const row = el("li", step.name+" · "+step.detail);
       if (step.item_id) {
@@ -509,16 +548,23 @@ function bubble(role, content, trace=[], drafts=[]) {
     }
   }
   if (drafts.length) box.append(draftCards(drafts));
-  $("messages").append(el("div",role==="user"?"你":"通知助手","who "+(role==="user"?"user-label":"")),box);
+  $("messages").append(el("div",role==="user"?"你":"助手","who "+(role==="user"?"user-label":"")),box);
 }
 function renderHistory(rows) {
   const log = $("messages"); log.replaceChildren();
   if (!rows.length) {
     const wrap = el("div",undefined,"starter");
-    wrap.append(el("p","贴一条通知或公开链接，助手会整理出可勾选的活动和待办。"));
-    for (const s of ["明天下午 2 点至 3 点，在光华楼参加读书会。","这周有哪些事项？"]) {
-      const b=el("button",s); b.onclick=()=>{$("message").value=s;$("message").focus();};wrap.append(b);
+    wrap.append(el("p","贴通知或发链接，勾选要加入日历的事项。"));
+    const examples = el("div", undefined, "starter-examples");
+    for (const [label, sample] of [
+      ["试试整理通知", "明天下午 2 点至 3 点，在光华楼参加读书会。"],
+      ["看看这周安排", "这周有哪些事项？"]
+    ]) {
+      const b = el("button", label);
+      b.onclick = () => { $("message").value = sample; $("message").focus(); };
+      examples.append(b);
     }
+    wrap.append(examples);
     log.append(wrap);
   } else rows.forEach(m=>bubble(m.role,m.content,m.trace,m.drafts));
   log.scrollTop=log.scrollHeight;
@@ -530,7 +576,7 @@ async function refreshChat() {
 }
 function setBusy(value) {
   busy=value; $("send").disabled=value; $("new-chat").disabled=value; $("message").readOnly=value;
-  $("send").textContent=value?"读取和整理中…":"发送 ↑";
+  $("send").textContent=value?"处理中…":"发送";
 }
 $("new-chat").onclick = () => {
   session=crypto.randomUUID(); localStorage.setItem("lishi.session",session);
@@ -575,8 +621,9 @@ async function start() {
   renderHistory([]);
   try {
     const status = api("/api/status").then(status => {
-      modelStatus = status.configured ? status.model : "请在本机运行 python app.py --deepseek 配置通知助手。";
+      modelStatus = status.configured ? "已连接 · " + status.model : "助手未连接";
       $("model-status").textContent = modelStatus;
+      $("assistant-setup").hidden = status.configured;
     });
     await Promise.all([status,refreshItems(),refreshChat()]);
   } catch(e) {notify(e.message);}
