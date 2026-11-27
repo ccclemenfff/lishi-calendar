@@ -39,18 +39,20 @@ let currentScene;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let liftTimeout, closeTimer, liftFrame;
 let liftRun = 0;
+const monthGallery = createMonthGallery({scene, panel, art: $("scene-art"), openPane, showWorkspace, reducedMotion});
 
 function showMonthScene(month) {
-  const next = monthScenes[month] || monthScenes[11];
+  const next = monthPaintings[month] || monthScenes[11];
   if (next === currentScene) return;
+  restorePainting();
   currentScene = next;
+  monthGallery.show(month);
+  if (next.effect) return;
   const art = $("scene-art");
   if (art.getAttribute("src") !== next.src) art.src = next.src;
   art.alt = next.alt;
   scene.style.setProperty("--scene-image", 'url("' + next.src + '")');
   scene.style.setProperty("--scene-ratio", next.size[0] / next.size[1]);
-
-  restorePainting();
 }
 
 function openPane(name, focusHeading = true) {
@@ -85,6 +87,7 @@ function showWorkspace() {
 }
 
 function restorePainting() {
+  monthGallery.reset();
   ++liftRun;
   clearTimeout(liftTimeout);
   if (liftFrame != null) liftFilm.cancelVideoFrameCallback(liftFrame);
@@ -158,7 +161,8 @@ function closeWorkspace() {
 }
 
 function activateObject(name, keyboard = false) {
-  if (name === "calendar") liftCalendar(keyboard);
+  if (currentScene?.effect) monthGallery.activate(name, keyboard);
+  else if (name === "calendar") liftCalendar(keyboard);
   else openPane(name);
 }
 

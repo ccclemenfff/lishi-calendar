@@ -1,0 +1,52 @@
+/* Colours inherit into the existing calendar, secondary dialogs and form controls. */
+:root[data-painting] {
+  --paper: var(--month-paper);
+  --surface: color-mix(in srgb, var(--month-paper) 65%, white);
+  --ink: var(--month-ink);
+  --muted: color-mix(in srgb, var(--month-ink) 76%, var(--month-paper));
+  --line: color-mix(in srgb, var(--month-accent) 27%, var(--month-paper));
+  --sage: var(--month-accent);
+}
+:root[data-painting] .workspace-panel {
+  --ink: var(--month-ink);
+  --muted: color-mix(in srgb, var(--month-ink) 76%, var(--month-paper));
+  --line: color-mix(in srgb, var(--month-accent) 28%, transparent);
+  --page-accent: var(--month-accent);
+  --page-wash: color-mix(in srgb, var(--month-accent) 9%, transparent);
+  --page-field: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+[data-painting] .calendar-atmosphere {
+  background:
+    radial-gradient(ellipse at 84% 10%, color-mix(in srgb, var(--surface) 53%, transparent), transparent 62%),
+    linear-gradient(90deg, transparent 17%, color-mix(in srgb, var(--paper) 54%, transparent) 30%, var(--paper) var(--reading-edge)),
+    linear-gradient(90deg, transparent 28%, color-mix(in srgb, var(--month-accent) 12%, transparent) 47%, transparent 90%);
+}
+:root[data-painting] .day { border-bottom-color: var(--line); }
+:root[data-painting] .paper-control.dark:hover:not(:disabled) { background-color: color-mix(in srgb, var(--page-accent) 85%, var(--ink)); }
+@media (max-width: 780px) {
+  [data-painting] .calendar-atmosphere {
+    background: linear-gradient(180deg, transparent 4dvh, color-mix(in srgb, var(--paper) 48%, transparent) 12dvh, var(--paper) var(--mobile-art));
+  }
+}
+
+/* Only seasonal paintings use these layers. All geometry belongs to the artwork. */
+.scene[data-painting] { background: var(--month-ink); }
+.scene[data-painting]::before { filter: blur(27px) saturate(.84) brightness(.72); }
+.scene[data-painting] .scene-frame::before, .scene[data-painting] .scene-frame::after { display: none; }
+.scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility: hidden; }
+.scene[data-painting] .scene-frame, .scene[data-painting] .scene-objects { touch-action: none; }
+.scene[data-painting] .scene-objects { z-index: 5; }
+.month-target { fill: transparent; pointer-events: all; touch-action: none; }
+.scene[data-painting] [data-open] { touch-action: none; }
+.month-mark { overflow: visible; pointer-events: none; opacity: .81; color: var(--month-light); }
+.month-mark circle { fill: color-mix(in srgb, var(--month-ink) 83%, transparent); stroke: currentColor; stroke-width: .85; }
+.month-mark path { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+[data-open]:is(:hover,:focus-visible) .month-mark { opacity: 1; }
+[data-open]:focus-visible .month-mark circle { stroke-width: 2.3; }
+.scene[data-stroke] .scene-objects { opacity: 0; }
+.month-motion { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.month-hint {
+  position: absolute; z-index: 6; transform: translateX(-50%); padding: 4px 9px; white-space: nowrap;
+  color: var(--month-light); background: var(--month-ink); border: 1px solid var(--month-light);
+  border-radius: 2px; font-size: .78rem; pointer-events: none;
+}
