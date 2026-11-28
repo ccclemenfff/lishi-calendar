@@ -127,38 +127,18 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     view = camera(frame.clientWidth, frame.clientHeight);
     objects.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
     objects.setAttribute("preserveAspectRatio", "none");
-    frame.style.setProperty("--paint-lift", (-3.5 * view.h) / frame.clientHeight + "px");
     project(art, [0, 0, 100, 100]);
     if (take) for (const layer of [film, still]) project(layer, take.box);
   }
   function drawObjects() {
     buttons.forEach((button, i) => {
-      const o = active.objects[i],
-        role = button.dataset.open,
-        id = "paint-cut-" + role;
+      const o = active.objects[i], role = button.dataset.open;
       const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
-      const clip = node("clipPath", { id, clipPathUnits: "userSpaceOnUse" });
-      clip.append(node("path", { d }));
-      const defs = node("defs", {});
-      defs.append(clip);
-      const lift = node("g", { class: "paint-lift", "aria-hidden": "true" });
-      const pixels = node("image", {
-        href: base,
-        x: 0,
-        y: 0,
-        width: 100,
-        height: 100,
-        preserveAspectRatio: "none",
-        "clip-path": "url(#" + id + ")",
-        class: "paint-relief",
-      });
-      lift.append(
-        pixels,
-        node("path", { d, class: "paint-aura" }),
-        node("path", { d, class: "paint-edge" }),
-      );
       button.setAttribute("aria-label", o.name + " · 打开" + labels[role]);
-      button.replaceChildren(defs, lift, node("path", { d, class: "paint-hit" }));
+      button.replaceChildren(
+        node("path", { d: o.glints, class: "paint-glint", "aria-hidden": "true" }),
+        node("path", { d, class: "paint-hit" }),
+      );
     });
   }
   function show(next) {
@@ -178,7 +158,6 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       delete root.dataset.painting;
       for (const prop of ["width", "height", "left", "top"]) art.style.removeProperty(prop);
       for (const key of ["paper", "ink", "accent", "light"]) root.style.removeProperty("--month-" + key);
-      frame.style.removeProperty("--paint-lift");
       objects.setAttribute("viewBox", novemberBox);
       objects.removeAttribute("preserveAspectRatio");
       buttons.forEach((b, i) => {
