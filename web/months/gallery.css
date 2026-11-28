@@ -48,6 +48,13 @@
   pointer-events: none;
   opacity: .56;
 }
+/* A pale page or sail needs an amber falloff for the soft rim to read in daylight. */
+:where(.scene:is([data-painting="2"], [data-painting="8"], [data-painting="9"], [data-painting="10"], [data-painting="12"])) .paint-halo {
+  stroke: #fff0c5;
+  stroke-width: 9px;
+  opacity: .66;
+  filter: blur(5px) drop-shadow(0 0 7px #d39b53) drop-shadow(0 0 9px #a7774299);
+}
 @media(max-width:780px) {
   .scene[data-painting][data-workspace] .scene-frame { height:clamp(86px,20dvh,192px); }
 }
