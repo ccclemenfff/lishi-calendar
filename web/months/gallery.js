@@ -9,77 +9,99 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   const root = document.documentElement;
   const svgNS = "http://www.w3.org/2000/svg";
   const labels = { calendar: "月历", assistant: "通知助手", agenda: "事项" };
-  const film = document.createElement("video");
-  const still = document.createElement("img");
-  film.className = still.className = "paint-take";
-  for (const layer of [film, still]) {
-    layer.hidden = true;
-    layer.setAttribute("aria-hidden", "true");
+  const surfaceCanvas = document.createElement("canvas");
+  const marksCanvas = document.createElement("canvas");
+  for (const canvas of [surfaceCanvas, marksCanvas]) {
+    canvas.hidden = true;
+    canvas.className = "painting-performance";
+    canvas.setAttribute("aria-hidden", "true");
   }
-  film.muted = true;
-  film.playsInline = true;
-  film.preload = "none";
-  still.alt = "";
-  let month = 0,
-    active = null,
-    base = "",
-    view = null,
-    take = null,
-    sequence = 0;
-  let deadline = 0,
-    nearEnd = 0,
-    finishing = false,
-    observer;
-  const gestures = {
-    2: "right",
-    3: "hold",
-    4: "fan",
-    5: "right",
-    6: "hold",
-    7: "left",
-    8: "up",
-    9: "up",
-    10: "diagonal",
-    12: "down",
-  };
-  let grip = null,
+  const marks = createPaintingMarks(marksCanvas);
+  let surface, loaded, month, active, base, view, observer;
+  let stroke = null,
+    grip = null,
+    pointer = null;
+  let playback = 0,
     holdFrame = 0,
-    resumeAt = 0;
-  let suppressGestureClick = false;
+    suppressClick = false;
+  const duration = {
+    1: 2150,
+    2: 1780,
+    3: 2000,
+    4: 1460,
+    5: 2190,
+    6: 1700,
+    7: 1750,
+    8: 1680,
+    9: 1640,
+    10: 2130,
+    12: 1890,
+  };
+
   function releaseGrip() {
     cancelAnimationFrame(holdFrame);
-    holdFrame = 0;
     if (!grip) return;
     const id = grip.id;
     grip = null;
     if (objects.hasPointerCapture(id)) objects.releasePointerCapture(id);
+  }
+  function reset() {
+    cancelAnimationFrame(playback);
+    releaseGrip();
+    stroke = pointer = null;
+    surfaceCanvas.hidden = marksCanvas.hidden = true;
+    delete scene.dataset.stroke;
   }
   function node(tag, attrs) {
     const el = document.createElementNS(svgNS, tag);
     for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
     return el;
   }
+  // Context loss may happen while a dialog is open. The original image and the
+  // Canvas 2D action stay available even when the GPU cannot allocate a texture.
+  surfaceCanvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    surface = null;
+    loaded = null;
+    surfaceCanvas.hidden = true;
+    if (stroke) render();
+  });
+  surfaceCanvas.addEventListener("webglcontextrestored", () => {
+    surface = undefined;
+    if (stroke) render();
+  });
 
-  function reset() {
-    ++sequence;
-    releaseGrip();
-    resumeAt = 0;
-    clearTimeout(deadline);
-    clearTimeout(nearEnd);
-    film.onloadeddata =
-      film.onseeked =
-      film.onplaying =
-      film.onended =
-      film.onerror =
-      film.ontimeupdate =
-        null;
-    film.pause();
-    film.hidden = still.hidden = true;
-    take = null;
-    finishing = false;
-    delete scene.dataset.stroke;
+  function render() {
+    if (!stroke || !view) return;
+    const width = frame.clientWidth,
+      height = frame.clientHeight;
+    if (!width || !height) return;
+    const density = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2300000 / (width * height)));
+    const w = Math.max(1, Math.round(width * density)),
+      h = Math.max(1, Math.round(height * density));
+    for (const canvas of [surfaceCanvas, marksCanvas]) {
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+    if (art.complete && art.naturalWidth) {
+      try {
+        if (surface === undefined) surface = createPigmentSurface(surfaceCanvas);
+        if (surface && loaded !== base) {
+          surface.load(month, art);
+          loaded = base;
+        }
+        if (surface) surface.draw(view, stroke.index, stroke.at, stroke.t, stroke.tilt);
+      } catch (error) {
+        console.warn("Painting surface unavailable", error);
+        surface?.clear();
+        surface = null;
+      }
+    }
+    const hasSurface = !!surface && loaded === base;
+    surfaceCanvas.hidden = !hasSurface;
+    marks.draw(month, stroke.t, view, hasSurface);
+    marksCanvas.hidden = false;
   }
-
   // Cover the whole viewport with one undistorted painting. On the cropped axis,
   // choose the framing that keeps the greatest usable area of all three objects.
   function camera(width, height) {
@@ -101,7 +123,12 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
         for (const p of samples) if (p[axis] >= s && p[axis] <= s + span) visible++;
         return visible / samples.length;
       });
-      const score =
+      const portrait = axis === 0 && w < 80;
+      // In portrait, reserve a tappable part of each secondary object, then give
+      // the action room to finish (e.g. the drawing on the hinged board).
+      const score = portrait ?
+        8 * Math.min(1, Math.min(...coverage) / .12) + 2 * coverage[0] +
+        .25 * (coverage[1] + coverage[2]) - Math.abs(s - preferred) * .009 :
         8 * Math.min(...coverage) +
         coverage[0] * 0.45 +
         coverage[1] * 0.16 +
@@ -115,24 +142,21 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     return { x: axis === 0 ? origin : 0, y: axis === 1 ? origin : 0, w, h };
   }
 
-  function project(layer, box) {
-    const [x, y, w, h] = box;
-    layer.style.left = ((x - view.x) / view.w) * 100 + "%";
-    layer.style.top = ((y - view.y) / view.h) * 100 + "%";
-    layer.style.width = (w / view.w) * 100 + "%";
-    layer.style.height = (h / view.h) * 100 + "%";
-  }
   function layout() {
     if (!active || !frame.clientWidth || !frame.clientHeight) return;
     view = camera(frame.clientWidth, frame.clientHeight);
     objects.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
     objects.setAttribute("preserveAspectRatio", "none");
-    project(art, [0, 0, 100, 100]);
-    if (take) for (const layer of [film, still]) project(layer, take.box);
+    art.style.left = (-view.x / view.w) * 100 + "%";
+    art.style.top = (-view.y / view.h) * 100 + "%";
+    art.style.width = 10000 / view.w + "%";
+    art.style.height = 10000 / view.h + "%";
+    if (stroke) render();
   }
   function drawObjects() {
     buttons.forEach((button, i) => {
-      const o = active.objects[i], role = button.dataset.open;
+      const o = active.objects[i],
+        role = button.dataset.open;
       const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
       button.setAttribute("aria-label", o.name + " · 打开" + labels[role]);
       button.replaceChildren(
@@ -149,10 +173,10 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     if (!active) {
       if (!scene.dataset.painting) return;
       observer?.disconnect();
-      film.remove();
-      still.remove();
-      film.removeAttribute("src");
-      film.load();
+      surfaceCanvas.remove();
+      marksCanvas.remove();
+      surface?.clear();
+      loaded = null;
       delete scene.dataset.painting;
       delete scene.dataset.loading;
       delete root.dataset.painting;
@@ -176,161 +200,141 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     scene.style.setProperty("--scene-image", 'url("' + base + '")');
     art.alt = active.title + "。" + active.alt;
     art.src = base;
-    frame.append(film, still);
+    frame.append(surfaceCanvas, marksCanvas);
     drawObjects();
     layout();
     const ready = () => {
-      if (base === locked && active) delete scene.dataset.loading;
+      if (base !== locked || !active) return;
+      delete scene.dataset.loading;
+      if (stroke) render();
     };
     art.decode().then(ready, ready);
     if (!observer) observer = new ResizeObserver(layout);
     observer.observe(frame);
   }
+  function pointInPainting(event) {
+    const rect = frame.getBoundingClientRect();
+    return [
+      view.x + ((event.clientX - rect.left) / rect.width) * view.w,
+      view.y + ((event.clientY - rect.top) / rect.height) * view.h,
+    ];
+  }
+  function begin(index) {
+    const at = pointer?.index === index ? pointer.at : active.objects[index].at;
+    stroke = { index, at, t: 0, tilt: 0 };
+    marks.start(active, index, at);
+    scene.dataset.stroke = "";
+    render();
+  }
   function activate(role, keyboard) {
     if (!active || panel.open) return;
-    const from = keyboard ? 0 : resumeAt;
-    const keepPreview = from > 0 && !film.hidden;
-    reset();
     if (keyboard || reducedMotion.matches) {
+      reset();
       openPane(role);
       return;
     }
-    const token = sequence,
-      index = buttons.findIndex((b) => b.dataset.open === role);
-    take = active.objects[index].take;
-    const stem = "/assets/months/paintings/takes/" + String(month).padStart(2, "0") + "/" + role;
-    let done = false;
-    const valid = () => sequence === token && active && panel.open;
+    const index = buttons.findIndex((button) => button.dataset.open === role);
+    if (!stroke || stroke.index !== index) begin(index);
+    const shot = stroke;
+    const from = shot.t;
+    const length = duration[month] * (index === 0 ? 1 : 0.72);
     panel.dataset.stage = "lifting";
     panel.querySelector(".workspace-content").inert = true;
-    scene.dataset.stroke = "";
     openPane(role, false);
     panel.focus({ preventScroll: true });
-    layout();
-    const expose = () => {
-      if (!valid() || finishing || panel.dataset.stage !== "lifting") return;
-      finishing = true;
-      showWorkspace();
-    };
-    function finish() {
-      if (!valid()) return;
-      if (done) return;
-      done = true;
-      clearTimeout(deadline);
-      clearTimeout(nearEnd);
-      film.pause();
-      if (still.complete && still.naturalWidth) {
-        still.hidden = false;
-        film.hidden = true;
-      }
-      expose();
+    const start = performance.now();
+    function advance(now) {
+      if (shot !== stroke || !panel.open || panel.dataset.stage === "closing") return;
+      shot.t = Math.min(1, from + (now - start) / length);
+      render();
+      if (shot.t >= 0.92 && panel.dataset.stage === "lifting") showWorkspace();
+      if (shot.t < 1) playback = requestAnimationFrame(advance);
     }
-    still.src = stem + "-end.webp";
-    film.onplaying = () => {
-      if (!valid() || done) return;
-      film.hidden = false;
-      clearTimeout(deadline);
-      nearEnd = setTimeout(expose, Math.max(100, (take.duration - film.currentTime - 0.14) * 1000));
-      deadline = setTimeout(finish, (take.duration - film.currentTime + 0.55) * 1000);
-    };
-    film.ontimeupdate = () => {
-      if (valid() && film.currentTime > take.duration - 0.14) expose();
-    };
-    film.onended = film.onerror = finish;
-    if (film.getAttribute("src") !== stem + ".webm") film.src = stem + ".webm";
-    film.currentTime = from * take.duration;
-    if (keepPreview) film.hidden = false;
-    // A stalled media request must never block the existing calendar, agenda or assistant.
-    deadline = setTimeout(finish, 1800);
-    film.play().catch(finish);
+    playback = requestAnimationFrame(advance);
   }
-
-  function seekPreview() {
-    if (!grip?.started || film.readyState < 2 || film.seeking) return;
-    const targetTime = resumeAt * take.duration;
-    if (Math.abs(film.currentTime - targetTime) > 0.012) film.currentTime = targetTime;
-  }
-
-  function preview(grain) {
-    if (!grip || reducedMotion.matches || panel.open) return;
-    const fraction = Math.min(0.92, Math.max(0, grain));
-    if (!grip.started) {
-      if (fraction < 0.035) return;
-      grip.started = true;
-      take = active.objects[0].take;
-      const stem = "/assets/months/paintings/takes/" + String(month).padStart(2, "0") + "/calendar.webm";
-      if (film.getAttribute("src") !== stem) film.src = stem;
-      film.preload = "auto";
-      film.pause();
-      layout();
-      scene.dataset.stroke = "";
-      film.onloadeddata = seekPreview;
-      film.onseeked = () => {
-        if (!grip?.started) return;
-        film.hidden = false;
-        seekPreview();
-      };
+  function preview(progress, tilt = 0) {
+    if (!grip || panel.open || reducedMotion.matches) return;
+    if (!stroke) {
+      if (progress < 0.035) return;
+      begin(0);
+      objects.setPointerCapture(grip.id);
     }
-    resumeAt = fraction;
-    seekPreview();
+    stroke.t = Math.max(0, Math.min(0.94, progress));
+    stroke.tilt = Math.max(-1, Math.min(1, tilt));
+    render();
   }
-  const calendar = buttons.find((b) => b.dataset.open === "calendar");
-  calendar.addEventListener("pointerdown", (e) => {
-    if (
-      !active ||
-      panel.open ||
-      !gestures[month] ||
-      reducedMotion.matches ||
-      !e.isPrimary ||
-      e.button !== 0
-    )
-      return;
-    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, started: false };
-    resumeAt = 0;
-    // Capture only after the gesture is recognised; a simple tap follows the original click path.
-    if (gestures[month] === "hold") {
-      const start = performance.now();
-      const hold = (now) => {
-        if (!grip) return;
-        preview((now - start - 150) / 1500);
-        if (grip.started && !objects.hasPointerCapture(grip.id)) objects.setPointerCapture(grip.id);
+  buttons.forEach((button, index) =>
+    button.addEventListener("pointerdown", (event) => {
+      if (!active || panel.open || !event.isPrimary || event.button !== 0 || reducedMotion.matches) return;
+      pointer = { index, at: pointInPainting(event) };
+      if (index !== 0) return;
+      grip = { id: event.pointerId, x: event.clientX, y: event.clientY, at: pointer.at };
+      if (month === 3 || month === 7) {
+        const start = performance.now();
+        function hold(now) {
+          if (!grip) return;
+          preview((now - start - 140) / duration[month]);
+          holdFrame = requestAnimationFrame(hold);
+        }
         holdFrame = requestAnimationFrame(hold);
-      };
-      holdFrame = requestAnimationFrame(hold);
+      }
+    }),
+  );
+  window.addEventListener("pointermove", (event) => {
+    if (!grip || grip.id !== event.pointerId || month === 3 || month === 7) return;
+    const dx = event.clientX - grip.x,
+      dy = event.clientY - grip.y;
+    if (!stroke && Math.hypot(dx, dy) < 7) return;
+    const travel = Math.min(frame.clientWidth * 0.34, 210);
+    let distance;
+    switch (month) {
+      case 1:
+        distance = Math.hypot(dx, dy);
+        break; // Scatter the woodcut ink.
+      case 2:
+      case 5:
+      case 9:
+        distance = dx;
+        break; // Draw the sightline, dew, or ink.
+      case 4:
+        distance = Math.hypot(dx, dy);
+        break; // Brush the tail in an arc.
+      case 6:
+        distance = Math.abs(dx);
+        break; // Tilt the light from either side.
+      case 8:
+        distance = -dy + Math.abs(dx) * 0.35;
+        break; // Lift a gust along the rigging.
+      case 10:
+        distance = (dx + dy) / Math.SQRT2;
+        break; // Tension the diagonal seam.
+      case 12:
+        distance = (dx - dy) / Math.SQRT2;
+        break; // Trace the rising scroll.
+      default:
+        return;
     }
+    preview(distance / travel, (month === 6 ? dx : dy) / travel);
   });
-  window.addEventListener("pointermove", (e) => {
-    if (!grip || grip.id !== e.pointerId || gestures[month] === "hold") return;
-    const dx = e.clientX - grip.x,
-      dy = e.clientY - grip.y;
-    const distance = {
-      right: dx,
-      left: -dx,
-      down: dy,
-      up: -dy,
-      fan: Math.hypot(dx, dy),
-      diagonal: (dx + dy) / Math.SQRT2,
-    }[gestures[month]];
-    if (!grip.started && distance < 7) return;
-    if (!objects.hasPointerCapture(grip.id)) objects.setPointerCapture(grip.id);
-    preview(distance / Math.min(frame.clientWidth * 0.34, 205));
-  });
-  window.addEventListener("pointerup", (e) => {
-    if (!grip || e.pointerId !== grip.id) return;
-    const played = grip.started;
+  window.addEventListener("pointerup", (event) => {
+    if (!grip || event.pointerId !== grip.id) return;
+    const engaged = !!stroke;
     releaseGrip();
-    if (played) {
-      suppressGestureClick = true;
+    if (engaged) {
+      suppressClick = true;
       activate("calendar", false);
     }
   });
   function cancelGesture() {
     if (!grip) return;
-    suppressGestureClick = true;
+    suppressClick = true;
     reset();
   }
   window.addEventListener("pointercancel", (event) => {
     if (event.pointerId === grip?.id) cancelGesture();
+  });
+  objects.addEventListener("contextmenu", (event) => {
+    if (grip) event.preventDefault();
   });
   objects.addEventListener("lostpointercapture", (event) => {
     if (event.target === objects && event.pointerId === grip?.id) cancelGesture();
@@ -342,20 +346,18 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   reducedMotion.addEventListener("change", () => {
     if (reducedMotion.matches) cancelGesture();
   });
-
-  // A browser can still dispatch click after a captured drag ends or Escape cancels it.
   document.addEventListener(
     "pointerdown",
     () => {
-      suppressGestureClick = false;
+      suppressClick = false;
     },
     true,
   );
   document.addEventListener(
     "click",
     (event) => {
-      if (!suppressGestureClick || event.detail === 0) return;
-      suppressGestureClick = false;
+      if (!suppressClick || event.detail === 0) return;
+      suppressClick = false;
       event.preventDefault();
       event.stopImmediatePropagation();
     },

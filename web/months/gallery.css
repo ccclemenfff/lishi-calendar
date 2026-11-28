@@ -30,16 +30,16 @@
 }
 
 
-/* The artwork, contour paths and action film share one painting-space camera. */
+/* A single framing is shared by the painting, live material and original ink paths. */
 .scene[data-painting]::before, .scene[data-painting] .scene-frame::before,
 .scene[data-painting] .scene-frame::after { display:none; }
 .scene[data-painting], .scene[data-painting] .scene-frame { background: var(--month-ink); }
 .scene[data-painting] .scene-frame, .scene[data-painting][data-workspace] .scene-frame {
   inset:0; width:100%; height:100%; aspect-ratio:auto; overflow:hidden; transform:none; transition:none;
 }
-.scene[data-painting] .scene-art, .paint-take { position:absolute; max-width:none; object-fit:fill; pointer-events:none; }
+.scene[data-painting] .scene-art { position:absolute; max-width:none; object-fit:fill; pointer-events:none; }
 .scene[data-painting] .scene-art { inset:auto; }
-.paint-take { z-index:3; }
+.painting-performance { position:absolute; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; }
 .scene[data-painting] .scene-objects { z-index:4; }
 .scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility:hidden; }
 .scene[data-painting][data-stroke] .scene-objects { opacity:0; }
