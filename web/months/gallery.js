@@ -102,54 +102,32 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     marks.draw(month, stroke.t, view, hasSurface);
     marksCanvas.hidden = false;
   }
-  // Cover the whole viewport with one undistorted painting. On the cropped axis,
-  // choose the framing that keeps the greatest usable area of all three objects.
   function camera(width, height) {
-    const ratio = active.size[0] / active.size[1],
-      viewport = width / height;
-    if (active.surround && viewport >= ratio) {
-      const { left, width: available, safeTop, safeBottom } = active.surround;
-      // Keep both the lit flame and the book on the table in the shot.
-      // When the frame widens, bring more of the surrounding room into view.
-      const h = Math.min(available * ratio / viewport, Math.max(safeBottom - safeTop, 100 * ratio / viewport));
-      const w = h * viewport / ratio;
-      const x = Math.max(left, Math.min(left + available - w, -(w - 100) / 3));
-      const y = Math.max(0, Math.min(safeTop, (100 - h) / 2));
-      return { x, y, w, h };
+    const { size, focus, safe, surround } = active;
+    // Width / height of the viewport in the source painting's coordinate system.
+    const aspect = (width / height) / (size[0] / size[1]);
+    const [left, top, right, bottom] = safe;
+    const cover = Math.min(100, 100 * aspect);
+    const required = Math.max(cover, right - left, (bottom - top) * aspect);
+    const w = Math.min(required, surround.width, surround.height * aspect);
+    const h = w / aspect;
+
+    function origin(span, near, far, start, available, preferred) {
+      const framed = span < far - near
+        ? (near + far - span) / 2
+        : Math.max(far - span, Math.min(near, preferred));
+      return Math.max(start, Math.min(start + available - span, framed));
     }
-    const w = 100 * Math.min(1, viewport / ratio),
-      h = 100 * Math.min(1, ratio / viewport);
-    const axis = w < 99.999 ? 0 : 1,
-      span = axis === 0 ? w : h,
-      free = 100 - span;
-    const preferred = Math.min(free, Math.max(0, active.focus[axis] - span / 2));
-    let origin = preferred,
-      best = -Infinity;
-    for (let j = 0; j <= 120; j++) {
-      const s = (free * j) / 120;
-      const coverage = active.objects.map((o) => {
-        const samples = o.samples;
-        let visible = 0;
-        for (const p of samples) if (p[axis] >= s && p[axis] <= s + span) visible++;
-        return visible / samples.length;
-      });
-      const portrait = axis === 0 && w < 80;
-      // In portrait, reserve a tappable part of each secondary object, then give
-      // the action room to finish (e.g. the drawing on the hinged board).
-      const score = portrait ?
-        8 * Math.min(1, Math.min(...coverage) / .12) + 2 * coverage[0] +
-        .25 * (coverage[1] + coverage[2]) - Math.abs(s - preferred) * .009 :
-        8 * Math.min(...coverage) +
-        coverage[0] * 0.45 +
-        coverage[1] * 0.16 +
-        coverage[2] * 0.16 -
-        Math.abs(s - preferred) * 0.009;
-      if (score > best) {
-        best = score;
-        origin = s;
-      }
-    }
-    return { x: axis === 0 ? origin : 0, y: axis === 1 ? origin : 0, w, h };
+    // Put more of the extra width on the right, where the open calendar reads.
+    // The roundel and the illuminated folio have a natural central axis.
+    const share = active.effect === "glass" || active.effect === "illumination" ? .5 : 1 / 3;
+    const horizontal = w > 100 ? (100 - w) * share : Math.max(0, Math.min(100 - w, focus[0] - w / 2));
+    const vertical = Math.max(Math.min(0, 100 - h), Math.min(Math.max(0, 100 - h), focus[1] - h / 2));
+    return {
+      x: origin(w, left, right, surround.left, surround.width, horizontal),
+      y: origin(h, top, bottom, surround.top, surround.height, vertical),
+      w, h,
+    };
   }
 
   function layout() {
@@ -161,10 +139,10 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     const sx = width / view.w, sy = height / view.h;
     const artToScreen = `matrix(${sx} 0 0 ${sy} ${-view.x * sx} ${-view.y * sy})`;
     for (const path of objects.querySelectorAll("path")) path.setAttribute("transform", artToScreen);
-    art.style.left = (((active.surround?.left ?? 0) - view.x) / view.w) * 100 + "%";
-    art.style.top = (-view.y / view.h) * 100 + "%";
-    art.style.width = ((active.surround?.width ?? 100) / view.w) * 100 + "%";
-    art.style.height = 10000 / view.h + "%";
+    art.style.left = ((active.surround.left - view.x) / view.w) * 100 + "%";
+    art.style.top = ((active.surround.top - view.y) / view.h) * 100 + "%";
+    art.style.width = (active.surround.width / view.w) * 100 + "%";
+    art.style.height = ((active.surround.height / view.h) * 100) + "%";
     if (stroke) render();
   }
   function drawObjects() {
