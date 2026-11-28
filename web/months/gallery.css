@@ -29,36 +29,35 @@
   }
 }
 
-/* Only seasonal paintings use these layers. All geometry belongs to the artwork. */
-.scene[data-painting] { background: var(--month-ink); }
-.scene[data-painting]::before { filter: blur(27px) saturate(.84) brightness(.72); }
-.scene[data-painting] .scene-frame::before, .scene[data-painting] .scene-frame::after { display: none; }
-.scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility: hidden; }
-.scene[data-painting] .scene-frame, .scene[data-painting] .scene-objects { touch-action: none; }
-.scene[data-painting] .scene-objects { z-index: 5; }
-.month-target { fill: transparent; pointer-events: all; touch-action: none; }
-.scene[data-painting] [data-open] { touch-action: none; }
-.month-mark { overflow: visible; pointer-events: none; opacity: .81; color: var(--month-light); }
-.month-mark circle { fill: color-mix(in srgb, var(--month-ink) 83%, transparent); stroke: currentColor; stroke-width: .85; }
-.month-mark path { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-[data-open]:is(:hover,:focus-visible) .month-mark { opacity: 1; }
-[data-open]:focus-visible .month-mark circle { stroke-width: 2.3; }
-.scene[data-stroke] .scene-objects { opacity: 0; }
-.month-motion { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
-.month-hint {
-  position: absolute; z-index: 6; transform: translateX(-50%); padding: 4px 9px; white-space: nowrap;
-  color: var(--month-light); background: var(--month-ink); border: 1px solid var(--month-light);
-  border-radius: 2px; font-size: .78rem; pointer-events: none;
+
+/* The artwork, contour paths and action film share one painting-space camera. */
+.scene[data-painting]::before, .scene[data-painting] .scene-frame::before,
+.scene[data-painting] .scene-frame::after { display:none; }
+.scene[data-painting], .scene[data-painting] .scene-frame { background: var(--month-ink); }
+.scene[data-painting] .scene-frame, .scene[data-painting][data-workspace] .scene-frame {
+  inset:0; width:100%; height:100%; aspect-ratio:auto; overflow:hidden; transform:none; transition:none;
 }
-.month-touch-hint { display: none; }
-@media (hover: none) and (pointer: coarse) {
-  .scene[data-painting]:not([data-workspace],[data-stroke],[data-loading]) .month-touch-hint {
-    display: block; position: absolute; z-index: 4; width: max-content; max-width: 94%;
-    left: clamp(6em, var(--target-x), calc(100% - 6em)); top: calc(var(--target-y) - 16px);
-    transform: translate(-50%, -100%); pointer-events: none;
-    padding: 2px 7px; border-radius: 2px; background: color-mix(in srgb, var(--month-ink) 90%, transparent);
-    color: var(--month-light); font-size: .73rem;
-  }
-  .scene[data-painting] .month-touch-hint[data-below] { top: calc(var(--target-y) + 16px); transform: translateX(-50%); }
-  .scene[data-painting] .month-hint { display: none; }
+.scene[data-painting] .scene-art, .paint-take { position:absolute; max-width:none; object-fit:fill; pointer-events:none; }
+.scene[data-painting] .scene-art { inset:auto; }
+.paint-take { z-index:3; }
+.scene[data-painting] .scene-objects { z-index:4; }
+.scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility:hidden; }
+.scene[data-painting][data-stroke] .scene-objects { opacity:0; }
+.paint-hit { fill:transparent; stroke:transparent; stroke-width:9px; vector-effect:non-scaling-stroke; pointer-events:all; }
+.paint-lift { pointer-events:none; transition:transform 210ms cubic-bezier(.2,.8,.25,1); }
+.paint-relief { opacity:0; transition:opacity 170ms; }
+.paint-edge,.paint-aura { fill:none; stroke:var(--month-light); vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+.paint-edge { opacity:.38; stroke-width:1px; }
+.paint-aura { opacity:.57; stroke-width:3.5px; filter:blur(2.7px); }
+[data-open]:is(:hover,:focus-visible,:active) .paint-lift { transform:translateY(var(--paint-lift)); }
+[data-open]:is(:hover,:focus-visible,:active) .paint-edge { opacity:.97; stroke-width:1.8px; }
+[data-open]:is(:hover,:focus-visible,:active) .paint-aura { opacity:.9; stroke-width:5px; }
+[data-open]:is(:hover,:focus-visible,:active) .paint-relief { opacity:1; }
+@media(max-width:780px) {
+  .scene[data-painting][data-workspace] .scene-frame { height:clamp(86px,20dvh,192px); }
 }
+@media(prefers-reduced-motion:reduce) {
+  [data-open]:is(:hover,:focus-visible,:active) .paint-lift { transform:none; }
+}
+
+.scene[data-painting] .scene-frame { touch-action: pinch-zoom; }

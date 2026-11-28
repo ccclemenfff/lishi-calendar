@@ -1,359 +1,386 @@
 "use strict";
 
 function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reducedMotion }) {
-  const frame = art.parentElement,
-    objects = scene.querySelector(".scene-objects");
+  const frame = art.parentElement;
+  const objects = frame.querySelector(".scene-objects");
   const buttons = [...objects.querySelectorAll("[data-open]")];
-  const original = buttons.map((button) => button.cloneNode(true));
-  const originalBox = objects.getAttribute("viewBox");
-  const narrow = matchMedia("(max-width: 780px) and (orientation: portrait)");
+  const originals = buttons.map((button) => button.cloneNode(true));
+  const novemberBox = objects.getAttribute("viewBox");
   const root = document.documentElement;
-  const canvas = document.createElement("canvas");
-  canvas.className = "month-motion";
-  canvas.setAttribute("aria-hidden", "true");
-  const hint = document.createElement("span");
-  hint.className = "month-hint";
-  hint.hidden = true;
-  hint.setAttribute("aria-hidden", "true");
-  const touchHint = document.createElement("span");
-  touchHint.className = "month-touch-hint";
-  touchHint.setAttribute("aria-hidden", "true");
-  const ctx = canvas.getContext("2d");
-  const duration = {
-    snow: 860,
-    storyboard: 720,
-    expose: 880,
-    plume: 720,
-    water: 830,
-    glass: 760,
-    wind: 820,
-    anchor: 760,
-    register: 700,
-    quilt: 740,
-    gild: 780,
-  };
-  const icons = {
-    calendar: "M5 7.5h14v12H5z M5 10.7h14 M8.5 5v4 M15.5 5v4",
-    assistant: "M4.5 6.5h15v10H10l-4.3 3v-3H4.5z M8 10h8 M8 13h4.8",
-    agenda: "m4 8 1.5 1.5 2.4-3 M10 8h9 M4 15l1.5 1.5 2.4-3 M10 15h9",
-  };
+  const svgNS = "http://www.w3.org/2000/svg";
   const labels = { calendar: "月历", assistant: "通知助手", agenda: "事项" };
-  const svg = (tag, attrs = {}) => {
-    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [key, value] of Object.entries(attrs)) n.setAttribute(key, value);
-    return n;
-  };
+  const film = document.createElement("video");
+  const still = document.createElement("img");
+  film.className = still.className = "paint-take";
+  for (const layer of [film, still]) {
+    layer.hidden = true;
+    layer.setAttribute("aria-hidden", "true");
+  }
+  film.muted = true;
+  film.playsInline = true;
+  film.preload = "none";
+  still.alt = "";
   let month = 0,
-    phone = false,
     active = null,
-    source = "",
-    ground = null,
-    part = null;
-  let swallowReleaseClick = false;
-  let drag = null,
-    progress = 0,
-    animation = 0,
-    exposing = 0;
-  const locations = () => active.objects.map((o) => o[phone ? 2 : 1]);
-
-  function reset() {
-    cancelAnimationFrame(animation);
-    cancelAnimationFrame(exposing);
-    animation = exposing = 0;
-    if (drag && objects.hasPointerCapture(drag.id)) objects.releasePointerCapture(drag.id);
-    drag = null;
-    progress = 0;
-    swallowReleaseClick = false;
-    canvas.hidden = true;
-    hint.hidden = true;
-    delete scene.dataset.stroke;
-  }
-  function sizeMarkers() {
-    if (!active) return;
-    const bounds = frame.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-    const px = bounds.width < 550 ? 22 : 25;
-    buttons.forEach((button, i) => {
-      const marker = button.querySelector(".month-mark");
-      if (!marker) return;
-      const [x, y] = locations()[i],
-        w = (px * 100) / bounds.width,
-        h = (px * 100) / bounds.height;
-      Object.entries({ x: x - w / 2, y: y - h / 2, width: w, height: h }).forEach(([key, val]) =>
-        marker.setAttribute(key, val),
-      );
-      const target = button.querySelector(".month-target");
-      const [, , rx, ry] = locations()[i];
-      target.setAttribute("rx", Math.max(rx, (22 * 100) / bounds.width));
-      target.setAttribute("ry", Math.max(ry, (22 * 100) / bounds.height));
-    });
-  }
-  function describe(button) {
-    const i = buttons.indexOf(button),
-      name = button.dataset.open,
-      object = active.objects[i][0];
-    return name === "calendar" ? active.gesture + " · 月历" : object + " · " + labels[name];
-  }
-  function showHint(button) {
-    if (!active || drag || panel.open) return;
-    const [x, y] = locations()[buttons.indexOf(button)];
-    hint.textContent = describe(button);
-    hint.hidden = false;
-    const w = frame.clientWidth;
-    hint.style.left =
-      Math.max(hint.offsetWidth / 2 + 3, Math.min(w - hint.offsetWidth / 2 - 3, (x * w) / 100)) + "px";
-    hint.style.top =
-      (y > 20
-        ? (y * frame.clientHeight) / 100 - 18 - hint.offsetHeight
-        : (y * frame.clientHeight) / 100 + 18) + "px";
-  }
-  function drawObjects() {
-    objects.setAttribute("viewBox", "0 0 100 100");
-    objects.setAttribute("preserveAspectRatio", "none");
-    buttons.forEach((button, i) => {
-      const name = button.dataset.open,
-        [x, y, rx, ry] = locations()[i],
-        title = svg("title");
-      title.textContent = describe(button);
-      button.setAttribute(
-        "aria-label",
-        name === "calendar" ? active.objects[i][0] + " · " + describe(button) : describe(button),
-      );
-      const target = svg("ellipse", { class: "month-target", cx: x, cy: y, rx, ry });
-      const marker = svg("svg", { class: "month-mark", viewBox: "0 0 24 24", "aria-hidden": "true" });
-      marker.append(svg("circle", { cx: 12, cy: 12, r: 10.75 }), svg("path", { d: icons[name] }));
-      button.replaceChildren(title, target, marker);
-    });
-    const [x, y] = locations()[0];
-    touchHint.textContent = active.gesture + " · 月历";
-    touchHint.style.setProperty("--target-x", x + "%");
-    touchHint.style.setProperty("--target-y", y + "%");
-    touchHint.toggleAttribute("data-below", y < 20);
-    sizeMarkers();
-  }
-  function show(nextMonth, force = false) {
-    if (month === nextMonth && !force) return;
-    const entering = Boolean(active && panel.open && panel.dataset.stage === "lifting");
-    reset();
-    month = nextMonth;
-    active = monthPaintings[month];
-    ground = null;
-    part = null;
-    if (!active) {
-      if (frame.contains(canvas)) {
-        canvas.remove();
-        hint.remove();
-        touchHint.remove();
-        objects.setAttribute("viewBox", originalBox);
-        objects.removeAttribute("preserveAspectRatio");
-        buttons.forEach((button, i) => {
-          button.setAttribute("aria-label", original[i].getAttribute("aria-label"));
-          button.replaceChildren(...[...original[i].childNodes].map((n) => n.cloneNode(true)));
-        });
-        delete root.dataset.painting;
-        delete scene.dataset.painting;
-        delete scene.dataset.loading;
-        for (const key of ["paper", "ink", "accent", "light"]) root.style.removeProperty("--month-" + key);
-      }
-    } else {
-      phone = narrow.matches;
-      const stem = String(month).padStart(2, "0") + (phone ? "-p" : "");
-      source = "/assets/months/" + stem + ".webp";
-      root.dataset.painting = scene.dataset.painting = String(month);
-      for (const key of ["paper", "ink", "accent", "light"])
-        root.style.setProperty("--month-" + key, active[key]);
-      scene.dataset.loading = "";
-      scene.style.setProperty("--scene-ratio", phone ? 0.8 : 1.6);
-      scene.style.setProperty("--scene-image", 'url("' + source + '")');
-      art.alt = active.title + "。" + active.alt;
-      art.src = source;
-      const readySource = source;
-      const ready = () => {
-        if (active && source === readySource) delete scene.dataset.loading;
-      };
-      art.decode().then(ready, ready);
-      const parts = paintingParts[month];
-      if (parts) {
-        part = parts[phone ? 1 : 0];
-        ground = new Image();
-        ground.src = "/assets/months/" + stem + "-ground.webp";
-      }
-      canvas.hidden = true;
-      frame.append(canvas, hint, touchHint);
-      drawObjects();
-    }
-    if (entering) showWorkspace();
-  }
-  function draw(t) {
-    progress = Math.max(0, Math.min(1, t));
-    if (!ctx || !art.complete || !art.naturalWidth) return;
-    const scale = Math.min(window.devicePixelRatio || 1, 1.5, 1700 / frame.clientWidth);
-    const w = Math.max(1, Math.round(frame.clientWidth * scale)),
-      h = Math.max(1, Math.round(frame.clientHeight * scale));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    canvas.hidden = false;
-    ctx.setTransform(w / 100, 0, 0, h / 100, 0, 0);
-    ctx.clearRect(0, 0, 100, 100);
-    ctx.save();
-    paintMonthMotion({
-      ctx,
-      art,
-      ground,
-      part,
-      effect: active.effect,
-      phone,
-      point: locations()[0],
-      t: progress,
-    });
-    ctx.restore();
-  }
-  function finish() {
-    if (panel.open) return;
-    const start = progress,
-      begin = performance.now(),
-      span = Math.max(140, (1 - start) * duration[active.effect]);
-    panel.dataset.stage = "lifting";
-    panel.querySelector(".workspace-content").inert = true;
-    openPane("calendar", false);
-    panel.focus();
-    scene.dataset.stroke = "";
-    function tick(now) {
-      if (!active || panel.dataset.stage !== "lifting") return;
-      const f = Math.min(1, (now - begin) / span);
-      draw(start + (1 - start) * f);
-      if (f < 1) animation = requestAnimationFrame(tick);
-      else {
-        animation = 0;
-        showWorkspace();
-      }
-    }
-    animation = requestAnimationFrame(tick);
-  }
-  function activate(name, keyboard) {
-    if (!active || panel.open) return;
-    hint.hidden = true;
-    if (name !== "calendar" || keyboard || reducedMotion.matches) {
-      reset();
-      openPane(name);
-      return;
-    }
-    finish();
-  }
-  function releaseDrag() {
-    cancelAnimationFrame(exposing);
-    exposing = 0;
-    const id = drag.id;
-    drag = null;
+    base = "",
+    view = null,
+    take = null,
+    sequence = 0;
+  let deadline = 0,
+    nearEnd = 0,
+    finishing = false,
+    observer;
+  const gestures = {
+    2: "right",
+    3: "hold",
+    4: "fan",
+    5: "right",
+    6: "hold",
+    7: "left",
+    8: "up",
+    9: "up",
+    10: "diagonal",
+    12: "down",
+  };
+  let grip = null,
+    holdFrame = 0,
+    resumeAt = 0;
+  let suppressGestureClick = false;
+  function releaseGrip() {
+    cancelAnimationFrame(holdFrame);
+    holdFrame = 0;
+    if (!grip) return;
+    const id = grip.id;
+    grip = null;
     if (objects.hasPointerCapture(id)) objects.releasePointerCapture(id);
   }
-  // Touch browsers may synthesize a click on the newly opened dialog after pointerup.
-  // A fresh press on the backdrop still closes it immediately.
-  document.addEventListener(
-    "pointerdown",
-    () => {
-      swallowReleaseClick = false;
-    },
-    true,
-  );
-  panel.addEventListener(
-    "click",
-    (event) => {
-      if (swallowReleaseClick && event.target === panel && event.detail > 0) {
-        swallowReleaseClick = false;
-        event.stopImmediatePropagation();
+  function node(tag, attrs) {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  }
+
+  function reset() {
+    ++sequence;
+    releaseGrip();
+    resumeAt = 0;
+    clearTimeout(deadline);
+    clearTimeout(nearEnd);
+    film.onloadeddata =
+      film.onseeked =
+      film.onplaying =
+      film.onended =
+      film.onerror =
+      film.ontimeupdate =
+        null;
+    film.pause();
+    film.hidden = still.hidden = true;
+    take = null;
+    finishing = false;
+    delete scene.dataset.stroke;
+  }
+
+  // Cover the whole viewport with one undistorted painting. On the cropped axis,
+  // choose the framing that keeps the greatest usable area of all three objects.
+  function camera(width, height) {
+    const ratio = active.size[0] / active.size[1],
+      viewport = width / height;
+    const w = 100 * Math.min(1, viewport / ratio),
+      h = 100 * Math.min(1, ratio / viewport);
+    const axis = w < 99.999 ? 0 : 1,
+      span = axis === 0 ? w : h,
+      free = 100 - span;
+    const preferred = Math.min(free, Math.max(0, active.focus[axis] - span / 2));
+    let origin = preferred,
+      best = -Infinity;
+    for (let j = 0; j <= 120; j++) {
+      const s = (free * j) / 120;
+      const coverage = active.objects.map((o) => {
+        const samples = o.samples;
+        let visible = 0;
+        for (const p of samples) if (p[axis] >= s && p[axis] <= s + span) visible++;
+        return visible / samples.length;
+      });
+      const score =
+        8 * Math.min(...coverage) +
+        coverage[0] * 0.45 +
+        coverage[1] * 0.16 +
+        coverage[2] * 0.16 -
+        Math.abs(s - preferred) * 0.009;
+      if (score > best) {
+        best = score;
+        origin = s;
       }
-    },
-    true,
-  );
-  objects.addEventListener("pointerdown", (event) => {
-    const button = event.target.closest("[data-open]");
+    }
+    return { x: axis === 0 ? origin : 0, y: axis === 1 ? origin : 0, w, h };
+  }
+
+  function project(layer, box) {
+    const [x, y, w, h] = box;
+    layer.style.left = ((x - view.x) / view.w) * 100 + "%";
+    layer.style.top = ((y - view.y) / view.h) * 100 + "%";
+    layer.style.width = (w / view.w) * 100 + "%";
+    layer.style.height = (h / view.h) * 100 + "%";
+  }
+  function layout() {
+    if (!active || !frame.clientWidth || !frame.clientHeight) return;
+    view = camera(frame.clientWidth, frame.clientHeight);
+    objects.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
+    objects.setAttribute("preserveAspectRatio", "none");
+    frame.style.setProperty("--paint-lift", (-3.5 * view.h) / frame.clientHeight + "px");
+    project(art, [0, 0, 100, 100]);
+    if (take) for (const layer of [film, still]) project(layer, take.box);
+  }
+  function drawObjects() {
+    buttons.forEach((button, i) => {
+      const o = active.objects[i],
+        role = button.dataset.open,
+        id = "paint-cut-" + role;
+      const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
+      const clip = node("clipPath", { id, clipPathUnits: "userSpaceOnUse" });
+      clip.append(node("path", { d }));
+      const defs = node("defs", {});
+      defs.append(clip);
+      const lift = node("g", { class: "paint-lift", "aria-hidden": "true" });
+      const pixels = node("image", {
+        href: base,
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        preserveAspectRatio: "none",
+        "clip-path": "url(#" + id + ")",
+        class: "paint-relief",
+      });
+      lift.append(
+        pixels,
+        node("path", { d, class: "paint-aura" }),
+        node("path", { d, class: "paint-edge" }),
+      );
+      button.setAttribute("aria-label", o.name + " · 打开" + labels[role]);
+      button.replaceChildren(defs, lift, node("path", { d, class: "paint-hit" }));
+    });
+  }
+  function show(next) {
+    if (month === next) return;
+    reset();
+    month = next;
+    active = monthPaintings[month];
+    if (!active) {
+      if (!scene.dataset.painting) return;
+      observer?.disconnect();
+      film.remove();
+      still.remove();
+      film.removeAttribute("src");
+      film.load();
+      delete scene.dataset.painting;
+      delete scene.dataset.loading;
+      delete root.dataset.painting;
+      for (const prop of ["width", "height", "left", "top"]) art.style.removeProperty(prop);
+      for (const key of ["paper", "ink", "accent", "light"]) root.style.removeProperty("--month-" + key);
+      frame.style.removeProperty("--paint-lift");
+      objects.setAttribute("viewBox", novemberBox);
+      objects.removeAttribute("preserveAspectRatio");
+      buttons.forEach((b, i) => {
+        b.setAttribute("aria-label", originals[i].getAttribute("aria-label"));
+        b.replaceChildren(...[...originals[i].childNodes].map((n) => n.cloneNode(true)));
+      });
+      return;
+    }
+    const id = String(month).padStart(2, "0");
+    base = "/assets/months/paintings/" + id + ".webp";
+    scene.dataset.painting = root.dataset.painting = String(month);
+    for (const key of ["paper", "ink", "accent", "light"])
+      root.style.setProperty("--month-" + key, active[key]);
+    scene.dataset.loading = "";
+    const locked = base;
+    scene.style.setProperty("--scene-image", 'url("' + base + '")');
+    art.alt = active.title + "。" + active.alt;
+    art.src = base;
+    frame.append(film, still);
+    drawObjects();
+    layout();
+    const ready = () => {
+      if (base === locked && active) delete scene.dataset.loading;
+    };
+    art.decode().then(ready, ready);
+    if (!observer) observer = new ResizeObserver(layout);
+    observer.observe(frame);
+  }
+  function activate(role, keyboard) {
+    if (!active || panel.open) return;
+    const from = keyboard ? 0 : resumeAt;
+    const keepPreview = from > 0 && !film.hidden;
+    reset();
+    if (keyboard || reducedMotion.matches) {
+      openPane(role);
+      return;
+    }
+    const token = sequence,
+      index = buttons.findIndex((b) => b.dataset.open === role);
+    take = active.objects[index].take;
+    const stem = "/assets/months/paintings/takes/" + String(month).padStart(2, "0") + "/" + role;
+    let done = false;
+    const valid = () => sequence === token && active && panel.open;
+    panel.dataset.stage = "lifting";
+    panel.querySelector(".workspace-content").inert = true;
+    scene.dataset.stroke = "";
+    openPane(role, false);
+    panel.focus({ preventScroll: true });
+    layout();
+    const expose = () => {
+      if (!valid() || finishing || panel.dataset.stage !== "lifting") return;
+      finishing = true;
+      showWorkspace();
+    };
+    function finish() {
+      if (!valid()) return;
+      if (done) return;
+      done = true;
+      clearTimeout(deadline);
+      clearTimeout(nearEnd);
+      film.pause();
+      if (still.complete && still.naturalWidth) {
+        still.hidden = false;
+        film.hidden = true;
+      }
+      expose();
+    }
+    still.src = stem + "-end.webp";
+    film.onplaying = () => {
+      if (!valid() || done) return;
+      film.hidden = false;
+      clearTimeout(deadline);
+      nearEnd = setTimeout(expose, Math.max(100, (take.duration - film.currentTime - 0.14) * 1000));
+      deadline = setTimeout(finish, (take.duration - film.currentTime + 0.55) * 1000);
+    };
+    film.ontimeupdate = () => {
+      if (valid() && film.currentTime > take.duration - 0.14) expose();
+    };
+    film.onended = film.onerror = finish;
+    if (film.getAttribute("src") !== stem + ".webm") film.src = stem + ".webm";
+    film.currentTime = from * take.duration;
+    if (keepPreview) film.hidden = false;
+    // A stalled media request must never block the existing calendar, agenda or assistant.
+    deadline = setTimeout(finish, 1800);
+    film.play().catch(finish);
+  }
+
+  function seekPreview() {
+    if (!grip?.started || film.readyState < 2 || film.seeking) return;
+    const targetTime = resumeAt * take.duration;
+    if (Math.abs(film.currentTime - targetTime) > 0.012) film.currentTime = targetTime;
+  }
+
+  function preview(grain) {
+    if (!grip || reducedMotion.matches || panel.open) return;
+    const fraction = Math.min(0.92, Math.max(0, grain));
+    if (!grip.started) {
+      if (fraction < 0.035) return;
+      grip.started = true;
+      take = active.objects[0].take;
+      const stem = "/assets/months/paintings/takes/" + String(month).padStart(2, "0") + "/calendar.webm";
+      if (film.getAttribute("src") !== stem) film.src = stem;
+      film.preload = "auto";
+      film.pause();
+      layout();
+      scene.dataset.stroke = "";
+      film.onloadeddata = seekPreview;
+      film.onseeked = () => {
+        if (!grip?.started) return;
+        film.hidden = false;
+        seekPreview();
+      };
+    }
+    resumeAt = fraction;
+    seekPreview();
+  }
+  const calendar = buttons.find((b) => b.dataset.open === "calendar");
+  calendar.addEventListener("pointerdown", (e) => {
     if (
       !active ||
       panel.open ||
+      !gestures[month] ||
       reducedMotion.matches ||
-      button?.dataset.open !== "calendar" ||
-      !event.isPrimary ||
-      event.button !== 0
+      !e.isPrimary ||
+      e.button !== 0
     )
       return;
-    event.preventDefault();
-    button.focus({ preventScroll: true });
-    hint.hidden = true;
-    drag = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      distance: 0,
-      lastX: event.clientX,
-      lastY: event.clientY,
-    };
-    objects.setPointerCapture(event.pointerId);
-    scene.dataset.stroke = "";
-    if (active.effect === "expose") {
-      const begin = performance.now();
-      function hold(now) {
-        if (!drag) return;
-        draw(Math.min(0.94, (now - begin) / 850));
-        if (progress >= 0.94) {
-          swallowReleaseClick = true;
-          releaseDrag();
-          finish();
-        } else exposing = requestAnimationFrame(hold);
-      }
-      exposing = requestAnimationFrame(hold);
-    } else draw(0.025);
+    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, started: false };
+    resumeAt = 0;
+    // Capture only after the gesture is recognised; a simple tap follows the original click path.
+    if (gestures[month] === "hold") {
+      const start = performance.now();
+      const hold = (now) => {
+        if (!grip) return;
+        preview((now - start - 150) / 1500);
+        if (grip.started && !objects.hasPointerCapture(grip.id)) objects.setPointerCapture(grip.id);
+        holdFrame = requestAnimationFrame(hold);
+      };
+      holdFrame = requestAnimationFrame(hold);
+    }
   });
-  objects.addEventListener("pointermove", (event) => {
-    if (!drag || drag.id !== event.pointerId || active.effect === "expose") return;
-    const dx = event.clientX - drag.x,
-      dy = event.clientY - drag.y;
-    drag.distance += Math.hypot(event.clientX - drag.lastX, event.clientY - drag.lastY);
-    drag.lastX = event.clientX;
-    drag.lastY = event.clientY;
-    let distance = Math.abs(dx);
-    if (active.effect === "anchor") distance = Math.max(0, -dy);
-    if (active.effect === "quilt") distance = Math.hypot(dx, dy);
-    if (active.effect === "gild") distance = drag.distance;
-    draw(Math.min(0.93, 0.025 + distance / Math.min(220, frame.clientWidth * 0.3)));
+  window.addEventListener("pointermove", (e) => {
+    if (!grip || grip.id !== e.pointerId || gestures[month] === "hold") return;
+    const dx = e.clientX - grip.x,
+      dy = e.clientY - grip.y;
+    const distance = {
+      right: dx,
+      left: -dx,
+      down: dy,
+      up: -dy,
+      fan: Math.hypot(dx, dy),
+      diagonal: (dx + dy) / Math.SQRT2,
+    }[gestures[month]];
+    if (!grip.started && distance < 7) return;
+    if (!objects.hasPointerCapture(grip.id)) objects.setPointerCapture(grip.id);
+    preview(distance / Math.min(frame.clientWidth * 0.34, 205));
   });
-  objects.addEventListener("pointerup", (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    event.preventDefault();
-    swallowReleaseClick = true;
-    releaseDrag();
-    finish();
+  window.addEventListener("pointerup", (e) => {
+    if (!grip || e.pointerId !== grip.id) return;
+    const played = grip.started;
+    releaseGrip();
+    if (played) {
+      suppressGestureClick = true;
+      activate("calendar", false);
+    }
   });
-  objects.addEventListener("pointercancel", () => {
-    if (drag) reset();
+  function cancelGesture() {
+    if (!grip) return;
+    suppressGestureClick = true;
+    reset();
+  }
+  window.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === grip?.id) cancelGesture();
   });
   objects.addEventListener("lostpointercapture", (event) => {
-    if (drag && event.target === objects && !objects.hasPointerCapture(drag.id)) reset();
+    if (event.target === objects && event.pointerId === grip?.id) cancelGesture();
   });
-  window.addEventListener("blur", () => {
-    if (drag) reset();
-  });
+  window.addEventListener("blur", cancelGesture);
   window.addEventListener("keydown", (event) => {
-    if (drag && event.key === "Escape") reset();
+    if (event.key === "Escape") cancelGesture();
   });
-  for (const button of buttons) {
-    button.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "touch") showHint(button);
-    });
-    button.addEventListener("focus", () => showHint(button));
-    for (const type of ["blur", "pointerleave"])
-      button.addEventListener(type, () => {
-        hint.hidden = true;
-      });
-  }
-  narrow.addEventListener("change", () => {
-    if (active) show(month, true);
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) cancelGesture();
   });
-  reducedMotion.addEventListener("change", (event) => {
-    if (event.matches && drag) reset();
-  });
-  new ResizeObserver(sizeMarkers).observe(frame);
+
+  // A browser can still dispatch click after a captured drag ends or Escape cancels it.
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      suppressGestureClick = false;
+    },
+    true,
+  );
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!suppressGestureClick || event.detail === 0) return;
+      suppressGestureClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
   return { show, reset, activate };
 }
