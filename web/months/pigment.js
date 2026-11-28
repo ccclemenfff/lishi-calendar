@@ -123,8 +123,11 @@ const paintingMaterials = {
     v+=vec2(-.014,.037)*billow;
     v.x-=flag*.015*sin(t*15.-uv.y*16.)*gust;
     float water=ease(.64,.79,uv.y);
+    float swell=sin(PI*ease(.12,1.,t));
+    float roll=.023*swell*bell(uv,vec2(.62,.58),vec2(.30,.23));
+    v+=vec2(-(uv.y-.66),uv.x-.63)*roll;
     float wave=sin(uv.y*119.+uv.x*17.-t*13.)+.36*sin(uv.y*196.-t*17.);
-    v+=water*vec2(.007*wave,.004*cos(uv.x*21.+uv.y*79.-t*11.))*gust;
+    v+=water*vec2(.009*wave,.005*cos(uv.x*21.+uv.y*79.-t*11.))*swell;
     vec3 paint=pigment(v);
     paint*=1.0+.12*billow*sin(v.x*30.+v.y*11.);
     return paint+vec3(.09,.10,.105)*max(wave-.55,0.)*water*gust;

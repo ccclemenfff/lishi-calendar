@@ -123,15 +123,19 @@ function createPaintingMarks(canvas) {
       return;
     }
     if (!poem) poem = verseGrains(view);
+    const clouds = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     for (const [sx, sy, tx, ty, seed] of poem) {
       const p = ramp(seed * 0.2, 0.75 + seed * 0.2, t),
         drift = Math.sin(p * Math.PI);
-      c.globalAlpha = (0.76 + seed * 0.16) * ramp(0, 0.16, t) * (0.37 + 0.63 * p);
       const x = mix(sx, tx, p) + drift * (5 + seed * 3) * Math.sin(seed * 8 + p * 2);
       const y = mix(sy, ty, p) - drift * (4 + 9 * seed);
-      c.fillStyle = "#39352e";
-      c.fillRect(x, y, 0.15, 0.22);
+      clouds[Math.min(3, Math.floor(p * 3 + seed))].rect(x, y, 0.15, 0.22);
     }
+    c.fillStyle = "#39352e";
+    clouds.forEach((cloud, i) => {
+      c.globalAlpha = (.32 + .18 * i) * ramp(0, .16, t);
+      c.fill(cloud);
+    });
     c.globalAlpha = 1;
     for (let i = 0; i < 104; i++) {
       const x = rand(i + 351) * 112 - 6 + t * (2 + rand(i) * 4);
@@ -316,7 +320,7 @@ function createPaintingMarks(canvas) {
   ];
   function embroidery(t) {
     const path = role === 0 ? seam : contours[0];
-    const count = role === 0 ? 31 : 15;
+    const count = role === 0 ? 9 : 6;
     const position = ramp(0.03, 0.88, t) * count,
       index = Math.floor(position),
       phase = position - index;
@@ -337,15 +341,17 @@ function createPaintingMarks(canvas) {
     if (index >= count) return;
     const a = along(path, index / count),
       eye = along(path, Math.min(1, (index + 0.4 + phase * 0.75) / count));
-    const loop = Math.sin(Math.PI * phase) * 1.1 + Math.sin(Math.PI * t) * 1.6;
+    const loop = Math.sin(Math.PI * phase) * (2.2 + Math.sin(Math.PI * t) * 2.6);
     eye[1] -= loop;
     c.beginPath();
     c.moveTo(...a);
     c.bezierCurveTo(a[0] - loop * 1.6, a[1] - loop * 1.5, eye[0] - 1, eye[1] - 0.5, ...eye);
     c.strokeStyle = "#e3b55e";
-    c.lineWidth = 0.14;
+    c.lineWidth = 0.22;
     c.stroke();
-    stroke([eye, [eye[0] + 1.45, eye[1] + 1.15]], "#e7dfc7", 0.13);
+    const needleTip = [eye[0] + 2.10, eye[1] + 1.35];
+    stroke([eye, needleTip], "#4a4135", 0.24);
+    stroke([eye, needleTip], "#f6ebd6", 0.12);
   }
   const ribbon = [
     [45.0, 45.4],
