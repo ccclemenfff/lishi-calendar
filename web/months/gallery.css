@@ -44,21 +44,15 @@
 .scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility:hidden; }
 .scene[data-painting][data-stroke] .scene-objects { opacity:0; }
 .paint-hit { fill:transparent; stroke:transparent; stroke-width:9px; vector-effect:non-scaling-stroke; pointer-events:all; }
-.paint-glint {
-  fill: none; pointer-events: none; stroke: var(--month-light); stroke-width: 1.3px;
-  vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round;
-  opacity: .37; filter: drop-shadow(0 0 2px var(--month-light));
-  transition: opacity 160ms var(--ease-out);
-}
-[data-open]:is(:focus-visible,:active) .paint-glint { opacity: 1; }
-@media (hover:hover) and (pointer:fine) {
-  [data-open]:hover .paint-glint { opacity: 1; }
+.paint-halo {
+  pointer-events: none;
+  opacity: .56;
 }
 @media(max-width:780px) {
   .scene[data-painting][data-workspace] .scene-frame { height:clamp(86px,20dvh,192px); }
 }
 @media(prefers-reduced-motion:reduce) {
-  .paint-glint { transition:none; }
+  .object-light.paint-halo { transition: none; }
 }
 
 .scene[data-painting] .scene-frame { touch-action: pinch-zoom; }

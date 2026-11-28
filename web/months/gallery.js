@@ -155,8 +155,12 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   function layout() {
     if (!active || !frame.clientWidth || !frame.clientHeight) return;
     view = camera(frame.clientWidth, frame.clientHeight);
-    objects.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
+    const width = frame.clientWidth, height = frame.clientHeight;
+    objects.setAttribute("viewBox", `0 0 ${width} ${height}`);
     objects.setAttribute("preserveAspectRatio", "none");
+    const sx = width / view.w, sy = height / view.h;
+    const artToScreen = `matrix(${sx} 0 0 ${sy} ${-view.x * sx} ${-view.y * sy})`;
+    for (const path of objects.querySelectorAll("path")) path.setAttribute("transform", artToScreen);
     art.style.left = (((active.surround?.left ?? 0) - view.x) / view.w) * 100 + "%";
     art.style.top = (-view.y / view.h) * 100 + "%";
     art.style.width = ((active.surround?.width ?? 100) / view.w) * 100 + "%";
@@ -169,10 +173,10 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
         role = button.dataset.open;
       const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
       button.setAttribute("aria-label", o.name + " · 打开" + labels[role]);
-      button.replaceChildren(
-        node("path", { d: o.glints, class: "paint-glint", "aria-hidden": "true" }),
-        node("path", { d, class: "paint-hit" }),
-      );
+      // Blur in viewport pixels, outside the transform that registers the path to the painting.
+      const light = node("g", { class: "object-light paint-halo", "aria-hidden": "true" });
+      light.append(node("path", { d: paintingRims[active.effect][i], "vector-effect": "non-scaling-stroke" }));
+      button.replaceChildren(node("path", { d, class: "paint-hit" }), light);
     });
   }
   function show(next) {
