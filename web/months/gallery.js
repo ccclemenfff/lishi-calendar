@@ -87,7 +87,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       try {
         if (surface === undefined) surface = createPigmentSurface(surfaceCanvas);
         if (surface && loaded !== base) {
-          surface.load(month, art);
+          surface.load(month, art, active);
           loaded = base;
         }
         if (surface) surface.draw(view, stroke.index, stroke.at, stroke.t, stroke.tilt);
@@ -107,6 +107,16 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   function camera(width, height) {
     const ratio = active.size[0] / active.size[1],
       viewport = width / height;
+    if (active.surround && viewport >= ratio) {
+      const { left, width: available, safeTop, safeBottom } = active.surround;
+      // Keep both the lit flame and the book on the table in the shot.
+      // When the frame widens, bring more of the surrounding room into view.
+      const h = Math.min(available * ratio / viewport, Math.max(safeBottom - safeTop, 100 * ratio / viewport));
+      const w = h * viewport / ratio;
+      const x = Math.max(left, Math.min(left + available - w, -(w - 100) / 3));
+      const y = Math.max(0, Math.min(safeTop, (100 - h) / 2));
+      return { x, y, w, h };
+    }
     const w = 100 * Math.min(1, viewport / ratio),
       h = 100 * Math.min(1, ratio / viewport);
     const axis = w < 99.999 ? 0 : 1,
@@ -147,9 +157,9 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     view = camera(frame.clientWidth, frame.clientHeight);
     objects.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
     objects.setAttribute("preserveAspectRatio", "none");
-    art.style.left = (-view.x / view.w) * 100 + "%";
+    art.style.left = (((active.surround?.left ?? 0) - view.x) / view.w) * 100 + "%";
     art.style.top = (-view.y / view.h) * 100 + "%";
-    art.style.width = 10000 / view.w + "%";
+    art.style.width = ((active.surround?.width ?? 100) / view.w) * 100 + "%";
     art.style.height = 10000 / view.h + "%";
     if (stroke) render();
   }
@@ -191,7 +201,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       return;
     }
     const id = String(month).padStart(2, "0");
-    base = "/assets/months/paintings/" + id + ".webp";
+    base = "/assets/months/paintings/" + (active.surround?.file ?? id + ".webp");
     scene.dataset.painting = root.dataset.painting = String(month);
     for (const key of ["paper", "ink", "accent", "light"])
       root.style.setProperty("--month-" + key, active[key]);

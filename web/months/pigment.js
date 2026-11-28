@@ -190,11 +190,12 @@ function createPigmentSurface(canvas) {
     uniform sampler2D original;
     uniform vec4 camera;
     uniform vec2 origin, aspect, texel;
+    uniform vec2 plateX;
     uniform float t, angle;
     uniform int role;
     const float PI=3.14159265, TAU=6.28318531;
     float ease(float a,float b,float v){return smoothstep(a,b,v);}
-    vec3 pigment(vec2 uv){return texture2D(original,clamp(uv,0.,1.)).rgb;}
+    vec3 pigment(vec2 uv){uv.x=(uv.x-plateX.x)/plateX.y;return texture2D(original,clamp(uv,0.,1.)).rgb;}
     float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
     float bell(vec2 p,vec2 center,vec2 radius){vec2 d=(p-center)/radius;return exp(-dot(d,d));}
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -218,7 +219,7 @@ function createPigmentSurface(canvas) {
     if (buffer) gl.deleteBuffer(buffer);
     program = texture = buffer = null;
   }
-  function load(month, image) {
+  function load(month, image, scene) {
     clear();
     const body =
       common +
@@ -250,13 +251,14 @@ function createPigmentSurface(canvas) {
       gl.texParameteri(gl.TEXTURE_2D, parameter, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
     uniforms = Object.fromEntries(
-      ["camera", "origin", "aspect", "texel", "t", "role", "angle"].map((key) => [
+      ["camera", "origin", "aspect", "texel", "plateX", "t", "role", "angle"].map((key) => [
         key,
         gl.getUniformLocation(program, key),
       ]),
     );
-    gl.uniform2f(uniforms.aspect, image.naturalWidth / image.naturalHeight, 1);
-    gl.uniform2f(uniforms.texel, 1 / image.naturalWidth, 1 / image.naturalHeight);
+    gl.uniform2f(uniforms.plateX, (scene.surround?.left ?? 0) / 100, (scene.surround?.width ?? 100) / 100);
+    gl.uniform2f(uniforms.aspect, scene.size[0] / scene.size[1], 1);
+    gl.uniform2f(uniforms.texel, 1 / scene.size[0], 1 / scene.size[1]);
   }
   function draw(view, role, at, t, angle) {
     gl.viewport(0, 0, canvas.width, canvas.height);

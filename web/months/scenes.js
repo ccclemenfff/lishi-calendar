@@ -208,6 +208,7 @@ const monthPaintings = {
   },
   7: {
     title: "书页与夜烛",
+    surround: { file: "07-room.webp", left: -50, width: 275, safeTop: 3, safeBottom: 89 },
     alt: "厚涂的书摊在桌上，旁边放着一册小说和一截蜡烛。",
     effect: "candlelight",
     focus: [69, 45],
