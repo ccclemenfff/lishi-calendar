@@ -18,24 +18,17 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   const marks = createPaintingMarks(marksCanvas);
   let surface, loaded, month, active, base, view, observer;
   let stroke = null,
-    grip = null,
-    pointer = null;
+    grip = null;
   let playback = 0,
     holdFrame = 0,
     suppressClick = false;
-  const duration = {
-    1: 2150,
-    2: 1780,
-    3: 2000,
-    4: 1460,
-    5: 2850,
-    6: 1700,
-    7: 1750,
-    8: 1680,
-    9: 1640,
-    10: 2130,
-    12: 1890,
-  };
+  const duration = { 4: 1460, 5: 2850, 6: 1700, 7: 1750 };
+  const film = document.createElement("video");
+  film.className = "painting-film";
+  film.setAttribute("aria-hidden", "true");
+  film.muted = film.playsInline = true;
+  film.preload = "auto";
+  let filmTimer = 0, filmRun = 0, videoFrame;
 
   function releaseGrip() {
     cancelAnimationFrame(holdFrame);
@@ -47,7 +40,14 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   function reset() {
     cancelAnimationFrame(playback);
     releaseGrip();
-    stroke = pointer = null;
+    ++filmRun;
+    clearTimeout(filmTimer);
+    if (videoFrame != null) film.cancelVideoFrameCallback(videoFrame);
+    videoFrame = null;
+    film.onplaying = film.onended = film.onerror = null;
+    film.pause();
+    film.hidden = true;
+    stroke = null;
     surfaceCanvas.hidden = marksCanvas.hidden = true;
     delete scene.dataset.stroke;
   }
@@ -89,7 +89,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
           surface.load(month, art, active);
           loaded = base;
         }
-        if (surface) surface.draw(view, stroke.index, stroke.at, stroke.t, stroke.tilt);
+        if (surface) surface.draw(view, stroke.t, stroke.tilt);
       } catch (error) {
         console.warn("Painting surface unavailable", error);
         surface?.clear();
@@ -106,7 +106,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     // Width / height of the viewport in the source painting's coordinate system.
     const aspect = (width / height) / (size[0] / size[1]);
     const [left, top, right, bottom] = safe;
-    const cover = Math.min(100, 100 * aspect);
+    const cover = Math.min(active.width, 100 * aspect);
     const required = Math.max(cover, right - left, (bottom - top) * aspect);
     const w = Math.min(required, surround.width, surround.height * aspect);
     const h = w / aspect;
@@ -119,7 +119,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     }
     // Put more of the extra width on the right, where the open calendar reads.
     // The roundel and the illuminated folio have a natural central axis.
-    const share = active.effect === "glass" || active.effect === "illumination" ? .5 : 1 / 3;
+    const share = active.effect === "glass" || active.effect === "turningLeaf" ? .5 : 1 / 3;
     const horizontal = w > 100 ? (100 - w) * share : Math.max(0, Math.min(100 - w, focus[0] - w / 2));
     const vertical = Math.max(Math.min(0, 100 - h), Math.min(Math.max(0, 100 - h), focus[1] - h / 2));
     return {
@@ -142,20 +142,28 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     art.style.top = ((active.surround.top - view.y) / view.h) * 100 + "%";
     art.style.width = (active.surround.width / view.w) * 100 + "%";
     art.style.height = ((active.surround.height / view.h) * 100) + "%";
+    if (active.film) {
+      for (const prop of ["left", "top", "width", "height"]) film.style[prop] = art.style[prop];
+    }
     if (stroke) render();
   }
   function drawObject() {
-    const o = active.objects[0];
+    const o = active.object;
     const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
     button.setAttribute("aria-label", o.name + " · 打开月历");
     const light = node("g", { class: "object-light paint-halo", "aria-hidden": "true" });
-    light.append(node("path", { d: paintingRims[active.effect][0], "vector-effect": "non-scaling-stroke" }));
+    light.append(node("path", { d: o.rim, "vector-effect": "non-scaling-stroke" }));
     button.replaceChildren(node("path", { d, class: "paint-hit" }), light);
   }
   function show(next) {
     if (month === next) return;
     reset();
     month = next;
+    if (film.hasAttribute("src")) {
+      film.removeAttribute("src");
+      film.load();
+      film.remove();
+    }
     active = monthPaintings[month];
     if (!active) {
       if (!scene.dataset.painting) return;
@@ -175,8 +183,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       button.replaceChildren(...[...original.childNodes].map((n) => n.cloneNode(true)));
       return;
     }
-    const id = String(month).padStart(2, "0");
-    base = "/assets/months/paintings/" + (active.surround?.file ?? id + ".webp");
+    base = "/assets/months/paintings/" + active.surround.file;
     scene.dataset.painting = root.dataset.painting = String(month);
     for (const key of ["paper", "ink", "accent", "light"])
       root.style.setProperty("--month-" + key, active[key]);
@@ -186,6 +193,10 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     art.alt = active.title + "。" + active.alt;
     art.src = base;
     frame.append(surfaceCanvas, marksCanvas);
+    if (active.film) {
+      film.src = "/assets/months/films/" + active.film;
+      frame.append(film);
+    }
     drawObject();
     layout();
     const ready = () => {
@@ -197,35 +208,65 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     if (!observer) observer = new ResizeObserver(layout);
     observer.observe(frame);
   }
-  function pointInPainting(event) {
-    const rect = frame.getBoundingClientRect();
-    return [
-      view.x + ((event.clientX - rect.left) / rect.width) * view.w,
-      view.y + ((event.clientY - rect.top) / rect.height) * view.h,
-    ];
-  }
-  function begin(index) {
-    const at = pointer?.index === index ? pointer.at : active.objects[index].at;
-    stroke = { index, at, t: 0, tilt: 0 };
-    marks.start(active, index, at);
+  function begin() {
+    stroke = { t: 0, tilt: 0 };
+    marks.start(active);
     scene.dataset.stroke = "";
     render();
   }
-  function activate(role, keyboard) {
+
+  function playFilm() {
+    const run = ++filmRun;
+    let hasFrame = false;
+    const lifting = () => run === filmRun && panel.open && panel.dataset.stage === "lifting";
+    const finish = () => {
+      if (!lifting()) return;
+      clearTimeout(filmTimer);
+      if (!hasFrame) {
+        film.pause();
+        film.hidden = true;
+      }
+      showWorkspace();
+    };
+    const painted = () => {
+      videoFrame = null;
+      if (lifting()) {
+        hasFrame = true;
+        film.style.opacity = "1";
+      }
+    };
+    film.onplaying = () => {
+      if (!lifting()) return;
+      film.style.opacity = "0";
+      film.hidden = false;
+      if (film.requestVideoFrameCallback) videoFrame = film.requestVideoFrameCallback(painted);
+      else painted();
+      clearTimeout(filmTimer);
+      filmTimer = setTimeout(finish, ((film.duration || 3) - film.currentTime) * 1000 + 350);
+    };
+    film.onerror = film.onended = finish;
+    scene.dataset.stroke = "";
+    filmTimer = setTimeout(finish, 1500);
+    film.currentTime = 0;
+    film.play().catch(finish);
+  }
+  function activate(keyboard) {
     if (!active || panel.open) return;
     if (keyboard || reducedMotion.matches) {
       reset();
-      openPane(role);
+      openPane("calendar");
       return;
     }
-    if (!stroke) begin(0);
-    const shot = stroke;
-    const from = shot.t;
-    const length = duration[month];
     panel.dataset.stage = "lifting";
     panel.querySelector(".workspace-content").inert = true;
-    openPane(role, false);
+    openPane("calendar", false);
     panel.focus({ preventScroll: true });
+    if (active.film) {
+      playFilm();
+      return;
+    }
+    if (!stroke) begin();
+    const shot = stroke, from = shot.t, length = duration[month];
     const start = performance.now();
     function advance(now) {
       if (shot !== stroke || !panel.open || panel.dataset.stage === "closing") return;
@@ -240,7 +281,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     if (!grip || panel.open || reducedMotion.matches) return;
     if (!stroke) {
       if (progress < 0.035) return;
-      begin(0);
+      begin();
       objects.setPointerCapture(grip.id);
     }
     stroke.t = Math.max(0, Math.min(0.94, progress));
@@ -250,7 +291,6 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   button.addEventListener("pointerdown", (event) => {
     if (!active || panel.open || !event.isPrimary || event.button !== 0 || reducedMotion.matches) return;
     if (month < 4 || month > 7) return;
-    pointer = { index: 0, at: pointInPainting(event) };
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY };
     if (month === 7) {
       const start = performance.now();
@@ -276,7 +316,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     releaseGrip();
     if (engaged) {
       suppressClick = true;
-      activate("calendar", false);
+      activate(false);
     }
   });
   function cancelGesture() {

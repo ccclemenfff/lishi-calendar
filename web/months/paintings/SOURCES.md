@@ -15,6 +15,6 @@
 | 七月 | 梵高，[《有圣经的静物》](https://www.vangoghmuseum.nl/en/collection/s0008V1962)，[数字图像](https://www.wikiart.org/en/vincent-van-gogh/still-life-with-bible-1885) | 摊开的书，桌边的小说与熄灭的烛芯 |
 | 八月 | 霍默，[《Fishing Boats, Key West》](https://www.metmuseum.org/art/collection/search/11120) | 松垂的帆、风向旗和悬挂的小艇 |
 | 九月 | [《Poster for the Lembrée Gallery》](https://www.clevelandart.org/art/1968.257)，套色处理 | 女子手里的画稿、画架上的另一张纸和壁挂电话 |
-| 十月 | 路易莎·乔伊纳，[《Crazy Quilt》](https://www.clevelandart.org/art/2000.63) | 碎布上的旧字、原有的绣线与花纹，拼缝串起记忆 |
+| 十月 | 谷文晁，1788 年，[《潇湘八景·平沙落雁》](https://www.clevelandart.org/art/1980.188.4)，克利夫兰艺术博物馆 CC0 图像 | 雁阵、芦岸和江亭 |
 | 十一月 | 项目原画《立石》 | 石碑、撬杠、石楔 |
 | 十二月 | [《Leaf from a Book of Hours: The Annunciation》](https://www.clevelandart.org/art/2014.24.a) | 人物之间飘动的报信绶带与跪读的时祷书 |

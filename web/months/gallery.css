@@ -40,6 +40,7 @@
 .scene[data-painting] .scene-art { position:absolute; max-width:none; object-fit:fill; pointer-events:none; }
 .scene[data-painting] .scene-art { inset:auto; }
 .painting-performance { position:absolute; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; }
+.painting-film { position:absolute; max-width:none; object-fit:fill; pointer-events:none; z-index:3; }
 .scene[data-painting] .scene-objects { z-index:4; }
 .scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility:hidden; }
 .scene[data-painting][data-stroke] .scene-objects { opacity:0; }

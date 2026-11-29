@@ -32,7 +32,7 @@ const monthScenes = {
 const panelTitles = {calendar:"月历", agenda:"事项", assistant:"通知助手"};
 const scene = $("scene"), panel = $("workspace-panel");
 const workspaceContent = panel.querySelector(".workspace-content");
-const sceneObjects = [...scene.querySelectorAll("[data-open]")];
+const calendarObject = scene.querySelector('[data-open="calendar"]');
 const paneButtons = [...panel.querySelectorAll("[data-pane]")];
 const liftFilm = $("lift-film");
 let currentScene;
@@ -160,27 +160,23 @@ function closeWorkspace() {
   else closeTimer = setTimeout(() => panel.close(), 280);
 }
 
-function activateObject(name, keyboard = false) {
-  if (currentScene?.effect) monthGallery.activate(name, keyboard);
-  else if (name === "calendar") liftCalendar(keyboard);
-  else openPane(name);
+function enterCalendar(keyboard = false) {
+  if (currentScene?.effect) monthGallery.activate(keyboard);
+  else liftCalendar(keyboard);
 }
 
-const calendarObject = sceneObjects.find(object => object.dataset.open === "calendar");
 calendarObject.addEventListener("pointerenter", warmCalendar);
 calendarObject.addEventListener("focus", warmCalendar);
 window.addEventListener("load", warmCalendar, {once:true});
-for (const object of sceneObjects) {
-  object.addEventListener("click", event => {
-    event.preventDefault();
-    activateObject(object.dataset.open);
-  });
-  object.addEventListener("keydown", event => {
-    if (event.key !== " " && event.key !== "Enter") return;
-    event.preventDefault();
-    if (!event.repeat) activateObject(object.dataset.open, true);
-  });
-}
+calendarObject.addEventListener("click", event => {
+  event.preventDefault();
+  enterCalendar();
+});
+calendarObject.addEventListener("keydown", event => {
+  if (event.key !== " " && event.key !== "Enter") return;
+  event.preventDefault();
+  if (!event.repeat) enterCalendar(true);
+});
 for (const button of paneButtons) button.onclick = () => openPane(button.dataset.pane, false);
 $("close-panel").onclick = closeWorkspace;
 panel.addEventListener("cancel", event => { event.preventDefault(); closeWorkspace(); });
