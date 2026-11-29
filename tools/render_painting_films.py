@@ -114,7 +114,7 @@ def winter(p):
     def frame(t):
         if t <= 0:
             return p.img
-        breath = ease(0, 0.28, t) * (0.55 + 0.45 * (1 - ease(0.62, 0.98, t)))
+        breath = ease(0, 0.40, t) * (0.55 + 0.45 * (1 - ease(0.62, 0.98, t)))
         wash = (0.19 * background + 0.09 * horizon) * breath
         img = blend(
             p.img, np.broadcast_to(np.float32([109, 135, 148]), p.img.shape), wash
@@ -125,7 +125,7 @@ def winter(p):
         )
         for layer, (seeds, speed, size) in enumerate(depths):
             s, phase, weight, drift, brightness = seeds.T
-            travel = t * (0.65 + 0.46 * t)
+            travel = t * (0.46 + 0.31 * t)
             x = (
                 s * 154
                 - travel * speed * (1.6 + 0.55 * weight)
@@ -138,7 +138,7 @@ def winter(p):
             ) % 181 - 13
             # Vary density along the gust. Continuous wrapping occurs beyond the visible plate.
             opacity = (
-                ease(0, 0.17, t)
+                ease(0.014 + layer * 0.063, 0.33 + layer * 0.067, t)
                 * (0.54 + 0.46 * (1 - ease(0.63, 0.98, t)))
                 * (0.65 + 0.35 * np.sin(0.09 * x + 0.08 * y - 7 * t))
             )
@@ -169,7 +169,7 @@ def winter(p):
         dust = img.copy()
         for n, along, height, phase, seed in windrows:
             bank = int(n * 4)
-            front = (along + t * (0.6 + 0.08 * bank)) % 1
+            front = (along + t * (0.43 + 0.055 * bank)) % 1
             x = 103 - 118 * front
             y = (
                 86.8
@@ -310,15 +310,16 @@ def aerostat(p):
         scale = 1 - 0.17 * travel
         x = (p.x - cx + 19.5 * travel) / scale
         y = (p.y - cy + 13.8 * travel) / scale
-        basket = ease(10, 23, y)
-        swing = 2.8 * math.sin(2.4 * math.pi * t) * ease(0, 0.19, t) * (1 - 0.46 * t)
-        fullness = 1 + 0.041 * math.sin(math.pi * ease(0, 0.63, t)) * (1 - basket)
-        mx = ((cx + (x - basket * swing) / fullness) * p.scale[0] + p.origin[0]).astype(
-            "f4"
-        )
+        # The net, gallery and passengers hang together. A minute rigid lean
+        # under wind load keeps every line between the envelope and basket taut.
+        angle = math.radians(0.87) * math.sin(math.pi * travel)
+        ratio = p.scale[0] / p.scale[1]
+        mx = (
+            (cx + math.cos(angle) * x + math.sin(angle) * y / ratio) * p.scale[0]
+            + p.origin[0]
+        ).astype("f4")
         my = (
-            (cy + y - 0.98 * basket * math.sin(2.1 * math.pi * t) * ease(0, 0.2, t))
-            * p.scale[1]
+            (cy - math.sin(angle) * x * ratio + math.cos(angle) * y) * p.scale[1]
             + p.origin[1]
         ).astype("f4")
         movable = cv2.remap(p.img, mx, my, cv2.INTER_LINEAR)
@@ -812,7 +813,7 @@ def volvelle(p):
 
 
 TAKES = {
-    1: (winter, (-9, 0, 109, 152), 2.58),
+    1: (winter, (-9, 0, 109, 152), 2.85),
     2: (aerostat, (27, -20, 100, 47), 2.72),
     3: (specimen, (-20, 10, 104, 120), 2.58),
     8: (swell, (-19, -40, 116, 134), 2.85),

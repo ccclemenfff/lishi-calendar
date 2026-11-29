@@ -17,20 +17,16 @@ const paintingMaterials = {
     return ink + gold*eyes*(.10+.46*sweep)*pulse*vec3(.55,.48,.08);
   `,
   5: `
-    float travel = ease(.025,.39,t);
-    float lip = clamp(camera.x+camera.z*.91,.54,.87);
-    float drop = ease(.39,.47,t);
-    float beadY = .543-.072*sin(travel*1.7);
-    vec2 bead = vec2(mix(.33,lip,travel) + .04*drop, mix(beadY,.63,drop*drop));
-    float scale = ease(0.,.065,t)*(1.-ease(.458,.477,t));
-    vec2 ground = vec2(lip+.04,.63);
-    float age = clamp((t-.47)/.50,0.,1.);
+    vec2 bead = dew.xy;
+    vec2 ground = vec2(dew.z,.63);
+    float age = max(0.,dew.w);
+    float scale = ease(0.,.09,t)*(1.-ease(.615,.646,t));
     vec2 delta = (uv-ground)*vec2(1.,2.9);
     float dist = length(delta);
-    float ring = sin(145.*(dist-age*.48))*exp(-15.*abs(dist-age*.48))
+    float ring = sin(145.*(dist-age*.15))*exp(-15.*abs(dist-age*.15))
                 * sin(PI*age)*ease(.43,.67,uv.y);
-    vec2 refractWater = ring*normalize(delta+vec2(.0001))*.007;
-    float load=bell(uv,bead,vec2(.14,.09))*sin(travel*PI)*pulse;
+    vec2 refractWater = ring*normalize(delta+vec2(.0001))*.0036;
+    float load=bell(uv,bead,vec2(.14,.09))*(1.-ease(.45,.55,t))*pulse;
     vec3 ink = pigment(uv+refractWater-vec2(.0015,.008)*load);
     {
       vec2 ball = (uv-bead)*aspect;
@@ -91,7 +87,7 @@ function createPigmentSurface(canvas) {
     uniform sampler2D original;
     uniform vec4 camera;
     uniform vec2 aspect, texel;
-    uniform vec4 plate;
+    uniform vec4 plate, dew;
     uniform float t, angle;
     const float PI=3.14159265, TAU=6.28318531;
     float ease(float a,float b,float v){return smoothstep(a,b,v);}
@@ -151,7 +147,7 @@ function createPigmentSurface(canvas) {
       gl.texParameteri(gl.TEXTURE_2D, parameter, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
     uniforms = Object.fromEntries(
-      ["camera", "aspect", "texel", "plate", "t", "angle"].map((key) => [
+      ["camera", "aspect", "texel", "plate", "dew", "t", "angle"].map((key) => [
         key,
         gl.getUniformLocation(program, key),
       ]),
@@ -164,6 +160,10 @@ function createPigmentSurface(canvas) {
   function draw(view, t, angle) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform4f(uniforms.camera, view.x / 100, view.y / 100, view.w / 100, view.h / 100);
+    if (uniforms.dew) {
+      const {x, y, impact, age} = lotusDew(view, t);
+      gl.uniform4f(uniforms.dew, x/100, y/100, impact/100, age);
+    }
     gl.uniform1f(uniforms.t, t);
     gl.uniform1f(uniforms.angle, angle);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

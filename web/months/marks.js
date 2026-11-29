@@ -1,5 +1,21 @@
 "use strict";
 
+// The refracted bead and the Canvas fallback use the same lip and impact point.
+function lotusDew(view, t) {
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const smooth = v => v*v*(3-2*v);
+  const lip = Math.max(54, Math.min(87, view.x + view.w * .91));
+  const roll = smooth(clamp((t-.025)/.36));
+  const hang = smooth(clamp((t-.385)/.095));
+  const fall = clamp((t-.48)/.155);
+  const start = Math.min(41, lip-15);
+  const onLeaf = start + (lip-start)*roll;
+  const veinY = 54.2 - 7.15*Math.sin((onLeaf-32)/56*1.62);
+  const x = onLeaf + .65*hang + 2.1*fall;
+  const y = veinY + .75*hang + (63-veinY-.75)*fall*fall;
+  return {x, y, impact:lip+2.75, age:clamp((t-.635)/.365)};
+}
+
 // Surface detail for the four paintings with continuous pointer gestures.
 // Coordinates follow the entire original plate, including on a portrait screen.
 function createPaintingMarks(canvas) {
@@ -92,38 +108,15 @@ function createPaintingMarks(canvas) {
     }
     c.globalAlpha = 1;
   }
-  const midrib = [
-    [32, 54],
-    [38, 52.8],
-    [45, 50.4],
-    [53, 48.8],
-    [62, 47.7],
-    [71, 47.8],
-    [79, 47.5],
-    [88, 46.6],
-  ];
   function lotus(t, hasSurface) {
-    const lip = Math.max(54, Math.min(87, view.x + view.w * .91));
-    const travel = ramp(0.025, 0.39, t) * (lip - 32) / 56;
-    const at = along(midrib, travel);
-    c.globalAlpha = 0.43 * Math.sin(t * Math.PI);
-    const recent = [];
-    for (let i = 0; i <= 12; i++) recent.push(along(midrib, Math.max(0, travel - 0.15 + (i * 0.15) / 12)));
-    stroke(recent, "#b8d5a2", 0.19);
-    c.globalAlpha = 1;
-    if (!hasSurface && t < 0.47) {
-      const drop = ramp(0.39, 0.47, t);
-      at[0] += 4 * drop;
-      const y = mix(at[1], 63, drop * drop);
-      dot(at[0], y, 0.81, "#578b78");
-      dot(at[0] - 0.23, y - 0.31, 0.27, "#ecf0cf");
+    const { x, y, impact, age } = lotusDew(view, t);
+    if (!hasSurface && t < .646) {
+      c.globalAlpha = ramp(0,.09,t)*(1-ramp(.615,.646,t));
+      dot(x,y,.76,"#648c78");
+      dot(x-.19,y-.23,.20,"#dce8cd");
+      c.globalAlpha = 1;
     }
-    wakes(lip + 4, 63, clamp((t - 0.47) / 0.50), "#c9dfc3");
-    c.globalAlpha = ramp(0.7, 0.97, t) * 0.84;
-    c.fillStyle = "#24544a";
-    c.font = "2.7px KaiTi, STKaiti, serif";
-    c.fillText("五月", 63, 51);
-    c.globalAlpha = 1;
+    wakes(impact, 63, age, "#c9dfc3");
   }
   function candle(t, hasSurface) {
     if (!hasSurface) {

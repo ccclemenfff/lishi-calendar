@@ -22,7 +22,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   let playback = 0,
     holdFrame = 0,
     suppressClick = false;
-  const duration = { 4: 1460, 5: 2850, 6: 1700, 7: 1750 };
+  const duration = { 4: 1460, 5: 3560, 6: 1700, 7: 1750 };
   const film = document.createElement("video");
   film.className = "painting-film";
   film.setAttribute("aria-hidden", "true");
