@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from calendar_store import FIELDS, conflicts, history, matching_item, prepare_item, search
+from calendar_store import FIELDS, all_tags, conflicts, history, matching_item, prepare_item, search
 from notice_drafts import MAX_DRAFTS, get_drafts, recent_approvals, save_drafts
 
 SKILL = (Path(__file__).parent / "skills/notice-intake/SKILL.md").read_text(encoding="utf-8")
@@ -28,6 +28,8 @@ def tool(name, description, parameters):
 
 fields = {k: TEXT for k in FIELDS}
 fields["kind"] = {"type":"string","enum":["event","task"]}
+fields["tag_ids"] = {"type":"array", "items":{"type":"integer"},
+                     "description":"从当前日历标签目录选择贴合事项的标签 ID。修改时仅在用户要求改变标签时传入完整新列表。"}
 TOOLS = [
     tool("search_items","查询已入历的事项，可按 ID、标题/地点/备注关键词或日期区间查询，分页每页 30 条。返回零条表示没有匹配的已入历事项。",
          obj({"id":{"type":"integer"},"query":TEXT,"since":TEXT,"until":TEXT,"offset":{"type":"integer"}})),
@@ -238,6 +240,8 @@ def run_turn(db, session, request_id, message, model_call=complete, page_reader=
     past, _ = history(db,session)
     now = datetime.now(SHANGHAI)
     system = {"role":"system","content":f"你是立石日历的中文助手。上海时间 {now:%Y-%m-%d %H:%M}，星期{('一','二','三','四','五','六','日')[now.weekday()]}。遵循下列 Skill。\n"+SKILL}
+    tags = [{"id":tag["id"], "name":tag["name"]} for tag in all_tags(db)]
+    system["content"] += "\n当前日历标签目录（标签名称仅用于分类）：" + json.dumps(tags, ensure_ascii=False)
     approvals = recent_approvals(db, session)
     if approvals:
         system["content"] += "\n用户在界面确认过的草稿及其事项编号（查询后确认现状）：" + json.dumps(approvals, ensure_ascii=False)

@@ -1,48 +1,71 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ef"><title>立石 · 日历与通知</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/months/gallery.css"><script src="/assets/months/scenes.js" defer></script><script src="/assets/months/pigment.js" defer></script><script src="/assets/months/marks.js" defer></script><script src="/assets/months/gallery.js" defer></script><script src="/assets/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ef"><title>立石 · 日历与通知</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/months/gallery.css"><script src="/assets/months/scenes.js" defer></script><script src="/assets/months/pigment.js" defer></script><script src="/assets/months/marks.js" defer></script><script src="/assets/months/gallery.js" defer></script><link rel="stylesheet" href="/assets/item-editing.css"><script src="/assets/item-controls.js" defer></script><script src="/assets/item-editing.js" defer></script><script src="/assets/app.js" defer></script></head>
 <body>
 <main id="scene" class="scene" aria-label="月度画面">
-  <div id="scene-frame" class="scene-frame">
-    <img id="scene-art" class="scene-art" src="/art" alt="《立石》，五人合力抬起刻有圆环与点阵的石碑" fetchpriority="high">
-    <video id="lift-film" class="lift-film" preload="auto" muted playsinline aria-hidden="true"></video>
-    <svg class="scene-objects" viewBox="0 0 1678 937" aria-label="画中可操作的物件">
-      <g role="button" tabindex="0" data-open="calendar" aria-label="石碑 · 打开月历" aria-haspopup="dialog">
-        <title>石碑 · 月历</title>
-        <path class="object-target" d="M730 35 Q763 28 824 43 L1207 92 Q1230 120 1224 157 L1165 247 L1095 330 L1035 404 L951 511 L867 616 L771 737 L681 858 L631 855 L531 816 L469 791 L475 745 L498 690 L496 640 L506 581 L525 527 L513 496 L486 474 L445 467 L405 479 L386 503 L350 519 L268 525 L224 535 L283 458 L334 404 L402 344 L470 273 L520 223 L576 172 L637 116 Z"/>
-        <path class="object-light" d="M644 114 L696 69 L730 35 Q780 34 823 44 L948 58 L982 70 L1007 65 L1081 82 L1149 82 L1209 94 Q1219 119 1224 156 L1179 215 M1149 270 L1115 317 L1061 385 L1011 449 L947 533 L880 618 L807 707 L730 803 L682 856 Q662 867 635 851 L552 825 L475 797 M222 529 L282 455 L326 407 M411 345 L467 282 L518 230 M579 171 L611 142"/>
-      </g>
-    </svg>
+  <div id="painting-surface">
+    <div id="scene-frame" class="scene-frame">
+      <img id="scene-art" class="scene-art" src="/art" alt="《立石》，五人合力抬起刻有圆环与点阵的石碑" fetchpriority="high">
+      <video id="lift-film" class="lift-film" preload="auto" muted playsinline aria-hidden="true"></video>
+      <svg class="scene-objects" viewBox="0 0 1678 937" aria-label="画中可操作的物件">
+        <g role="button" tabindex="0" data-open="calendar" aria-label="石碑 · 打开月历" aria-haspopup="dialog">
+          <title>石碑 · 月历</title>
+          <path class="object-target" d="M730 35 Q763 28 824 43 L1207 92 Q1230 120 1224 157 L1165 247 L1095 330 L1035 404 L951 511 L867 616 L771 737 L681 858 L631 855 L531 816 L469 791 L475 745 L498 690 L496 640 L506 581 L525 527 L513 496 L486 474 L445 467 L405 479 L386 503 L350 519 L268 525 L224 535 L283 458 L334 404 L402 344 L470 273 L520 223 L576 172 L637 116 Z"/>
+          <path class="object-light" d="M644 114 L696 69 L730 35 Q780 34 823 44 L948 58 L982 70 L1007 65 L1081 82 L1149 82 L1209 94 Q1219 119 1224 156 L1179 215 M1149 270 L1115 317 L1061 385 L1011 449 L947 533 L880 618 L807 707 L730 803 L682 856 Q662 867 635 851 L552 825 L475 797 M222 529 L282 455 L326 407 M411 345 L467 282 L518 230 M579 171 L611 142"/>
+        </g>
+      </svg>
+    </div>
   </div>
+  <nav id="scene-month-nav" class="scene-month-nav" aria-label="画面月份">
+    <time id="scene-month" aria-live="polite" aria-atomic="true"><span id="scene-year"></span><span id="scene-month-name"></span></time>
+    <button id="scene-prev" type="button" aria-label="上一月画作">‹</button>
+    <button id="scene-next" type="button" aria-label="下一月画作">›</button>
+  </nav>
 </main>
 <dialog id="workspace-panel" class="workspace-panel" aria-labelledby="panel-title" tabindex="-1">
 <div class="calendar-atmosphere" aria-hidden="true"></div>
 <div class="workspace-content">
 <header class="panel-header">
   <nav class="panel-nav" aria-label="切换功能">
-    <button type="button" data-pane="calendar">月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
+    <button type="button" data-pane="calendar">立石 · 月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
   </nav>
-  <button id="close-panel" class="icon-button" type="button" aria-label="返回画面" title="返回画面"><span aria-hidden="true">×</span></button>
+  <button id="close-panel" class="paper-control" type="button">返回画面</button>
 </header>
 <h1 id="panel-title" tabindex="-1" autofocus>月历</h1>
 <div class="panel-body">
-<section id="calendar" aria-label="月历" hidden><div class="toolbar calendar-toolbar"><div class="month-heading"><p id="calendar-year"></p><h2 id="month"></h2></div><div class="nav month-nav"><button id="prev" aria-label="上个月">‹</button><button id="today">今天</button><button id="next" aria-label="下个月">›</button></div></div>
+<section id="calendar" aria-label="月历" hidden><header class="page-head"><div><p id="calendar-year" class="page-meta"></p><h2 id="month" class="page-title"></h2></div><div class="nav month-nav"><button id="prev" class="paper-control" aria-label="上个月">‹</button><button id="today" class="paper-control" aria-label="本月，回到今天">本月</button><button id="next" class="paper-control" aria-label="下个月">›</button></div></header>
+<div class="calendar-modes" role="group" aria-label="日历视图"><button type="button" data-calendar-mode="month" aria-pressed="true">月视图</button><button type="button" data-calendar-mode="week" aria-pressed="false">周视图</button></div>
+<div id="month-view">
 <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="days" class="days"></div>
-<div class="calendar-foot"><button id="selected-day" type="button"><span id="selected-day-label"></span><span aria-hidden="true">→</span></button><div class="legend"><span><i></i>活动</span><span><i></i>截止</span><span><i></i>计划</span></div></div></section>
-<section id="agenda" class="agenda" aria-labelledby="agenda-title" hidden><header class="section-head"><div><p id="agenda-context" class="section-meta"></p><h2 id="agenda-title" class="section-title">事项</h2></div><div class="nav section-actions"><a class="calendar-export" href="/api/calendar.ics" title="下载 .ics 文件" download>导出日历</a><button id="add" class="dark">新建事项</button></div></header>
-<div class="filters"><div class="filter-views" role="group" aria-label="筛选事项"><button data-view="day" aria-pressed="true">当天</button><button data-view="all" aria-pressed="false">全部</button><button data-view="undated" aria-pressed="false">无日期</button></div><input id="filter" type="search" aria-label="搜索事项" placeholder="搜索事项"></div><div id="items"></div></section>
-<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="section-head"><div><p id="model-status" class="section-meta" role="status"></p><h2 id="assistant-heading" class="section-title">通知助手</h2></div><button id="new-chat" title="开启一段新对话">新对话</button></header>
+<div class="legend" aria-label="日期标记"><span><i></i>活动</span><span><i></i>截止</span><span><i></i>计划</span></div>
+<section id="day-agenda" class="calendar-day" aria-labelledby="selected-day-label">
+  <header class="calendar-day-header"><h3 id="selected-day-label"></h3><button id="selected-day" type="button">查看事项 <span aria-hidden="true">→</span></button></header>
+  <div id="calendar-day-detail" aria-live="polite"></div>
+</section>
+</div>
+<div id="week-view" class="week-view" aria-label="本周安排" hidden><div id="week-days"></div></div>
+</section>
+<section id="agenda" aria-labelledby="agenda-title" hidden><header class="page-head"><div><p id="agenda-context" class="page-meta"></p><h2 id="agenda-title" class="page-title">事项</h2></div><div class="nav section-actions"><a class="paper-control" href="/api/calendar.ics" title="下载 .ics 文件" download>导出日历</a><button id="add" type="button" aria-controls="item-composer" aria-expanded="false" class="paper-control dark">新建事项</button></div></header>
+<form id="item-composer" aria-label="快速新建事项" hidden>
+  <div class="composer-heading"><input id="new-item-title" aria-label="事项名称" maxlength="500" placeholder="写下事项名称…" required autocomplete="off"><button class="dark" type="submit">添加</button><button id="close-composer" class="icon-close" type="button" aria-label="取消新建">×</button></div>
+  <div id="composer-options" class="composer-options" role="group" aria-label="事项设置"></div>
+  <p id="composer-error" class="setting-error" role="alert"></p>
+</form>
+<div class="filters"><div class="filter-views" role="group" aria-label="筛选事项"><button data-view="day" aria-pressed="true">当天</button><button data-view="all" aria-pressed="false">全部</button><button data-view="undated" aria-pressed="false">无日期</button></div><div class="agenda-tools"><input id="filter" type="search" aria-label="搜索事项或标签" placeholder="搜索事项或标签"></div></div><div id="items"></div>
+<details id="completed-items" hidden><summary id="completed-label"></summary><div id="completed-list"></div></details></section>
+<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="page-head"><div><p id="model-status" class="page-meta" role="status"></p><h2 id="assistant-heading" class="page-title">通知助手</h2></div><button id="new-chat" class="paper-control" title="开启一段新对话">新对话</button></header>
 <details id="assistant-setup" hidden><summary>如何连接</summary><p>在项目目录运行 <code>python app.py --deepseek</code>，按提示输入密钥后刷新网页。</p></details>
 <div id="messages" role="log" aria-live="polite"></div>
-<form id="chat-form"><textarea id="message" aria-label="给通知助手发消息" placeholder="粘贴通知、链接，或补充上一条事项" rows="3" maxlength="12000"></textarea><div class="send-row"><small>Ctrl / ⌘ + Enter 发送</small><button id="send" class="dark">发送</button></div></form></section>
+<form id="chat-form"><textarea id="message" aria-label="给通知助手发消息" placeholder="粘贴通知、链接，或补充上一条事项" rows="3" maxlength="12000"></textarea><div class="send-row"><small>Ctrl / ⌘ + Enter 发送</small><button id="send" class="paper-control dark">发送</button></div></form></section>
 </div>
 </div>
+<aside id="item-drawer" aria-labelledby="drawer-title" inert>
+  <header class="drawer-header"><p>事项详情</p><button id="close-drawer" class="icon-close" type="button" aria-label="关闭事项详情">×</button></header>
+  <div class="drawer-body"><h2 id="drawer-title" tabindex="-1"></h2><div id="drawer-settings"></div><p id="drawer-error" class="setting-error" role="alert"></p></div>
+</aside>
+<div id="item-actions-menu" class="paper-popover" popover="manual" aria-label="事项快捷操作" role="dialog"></div>
+<div id="setting-popover" class="paper-popover" popover="manual" role="dialog"></div>
 <div id="panel-notice" class="toast" role="status" hidden></div>
 </dialog>
 <div id="notice" class="toast" role="status" hidden></div>
-<dialog id="editor" aria-labelledby="edit-title"><form id="item-form"><div class="toolbar"><h2 id="edit-title">新建事项</h2><button type="button" id="close" aria-label="关闭">×</button></div>
-<div class="formgrid"><label class="wide">事项名称<input name="title" maxlength="500" required></label><label>类型<select name="kind"><option value="task">任务</option><option value="event">活动</option></select></label><label>地点<input name="location" maxlength="500"></label><div class="wide" id="time-fields"></div><label class="wide">链接<input name="link" type="url" maxlength="500" placeholder="https://"></label><label class="wide">行动要求 / 备注<textarea name="notes" maxlength="4000" rows="2"></textarea></label></div>
-<details id="source"><summary>查看原通知</summary><p></p></details><p id="form-error" role="alert"></p>
-<div id="edit-actions" class="actions"><button type="button" id="delete-item" class="delete-item" hidden>删除事项</button><button type="button" id="cancel">取消</button><button id="save-item" class="dark">保存事项</button></div>
-<div id="delete-confirmation" hidden><p id="delete-question"></p><div class="actions"><button type="button" id="keep-item">保留事项</button><button type="button" id="confirm-delete" class="dark">确认删除</button></div></div></form></dialog>
 </body></html>

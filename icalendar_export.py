@@ -51,7 +51,8 @@ def fold_line(line):
     return b"\r\n".join(parts)
 
 
-def build_calendar(items, calendar_uid):
+def build_calendar(items, calendar_uid, tags=None):
+    tags = tags or {}
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = list(CALENDAR_HEADER)
     for item in items:
@@ -63,12 +64,17 @@ def build_calendar(items, calendar_uid):
                 description.append(f"{name}:" + escape_text(item[field]))
         if item["link"]:
             description.append("URL:" + quote(item["link"], safe=":/?#[]@!$&'()*+,;=%"))
+        categories = [escape_text(tags[tag_id]) for tag_id in item.get("tag_ids", []) if tag_id in tags]
+        if categories:
+            description.append("CATEGORIES:" + ",".join(categories))
 
         if item["kind"] == "event":
             lines.extend(["BEGIN:VEVENT", f"UID:{uid}", *description,
                           *event_times(item["start"], item["end"]), "END:VEVENT"])
             continue
         lines.extend(["BEGIN:VTODO", f"UID:{uid}", *description])
+        if item.get("completed"):
+            lines.append("STATUS:COMPLETED")
         if item["due"]:
             lines.append(time_line("DUE", item["due"]))
         lines.append("END:VTODO")

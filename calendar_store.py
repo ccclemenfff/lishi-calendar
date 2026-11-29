@@ -1,5 +1,6 @@
 """Calendar records and conversation turns share one local SQLite database."""
 import json
+import re
 import sqlite3
 from contextlib import closing
 from datetime import date, datetime
@@ -9,15 +10,21 @@ from uuid import uuid4
 
 FIELDS = ("title", "kind", "due", "start", "end", "planned_start", "planned_end",
           "location", "link", "notes")
+ITEM_FIELDS = (*FIELDS, "completed", "tag_ids")
 TIMES = ("due", "start", "end", "planned_start", "planned_end")
-ACTIVE_ITEMS = "SELECT " + ",".join(("id", *FIELDS, "source", "version")) + " FROM items WHERE deleted=0"
+ACTIVE_ITEMS = "SELECT " + ",".join(("id", *ITEM_FIELDS, "source", "version")) + " FROM items WHERE deleted=0"
+DEFAULT_TAGS = ((1, "课程", "#446d99"), (2, "科研", "#49724e"), (3, "讲座", "#785890"),
+                (4, "校园", "#936020"), (5, "个人", "#a45158"))
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
  id INTEGER PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL,
  due TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
  planned_start TEXT NOT NULL, planned_end TEXT NOT NULL, location TEXT NOT NULL,
  link TEXT NOT NULL, notes TEXT NOT NULL, source TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
- deleted INTEGER NOT NULL DEFAULT 0
+ deleted INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0, tag_ids TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS tags (
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, color TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS turns (
  seq INTEGER PRIMARY KEY, session TEXT NOT NULL, request_id TEXT NOT NULL,
@@ -48,12 +55,47 @@ def initialize(path):
         columns = {row["name"] for row in db.execute("PRAGMA table_info(items)")}
         if "deleted" not in columns:
             db.execute("ALTER TABLE items ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+        if "completed" not in columns:
+            db.execute("ALTER TABLE items ADD COLUMN completed INTEGER NOT NULL DEFAULT 0")
+        if "tag_ids" not in columns:
+            db.execute("ALTER TABLE items ADD COLUMN tag_ids TEXT NOT NULL DEFAULT '[]'")
         draft_columns = {row["name"] for row in db.execute("PRAGMA table_info(drafts)")}
         if "replaces_id" not in draft_columns:
             db.execute("ALTER TABLE drafts ADD COLUMN replaces_id INTEGER")
         if "superseded" not in draft_columns:
             db.execute("ALTER TABLE drafts ADD COLUMN superseded INTEGER NOT NULL DEFAULT 0")
         db.execute("INSERT OR IGNORE INTO calendar_settings VALUES (1, ?)", (uuid4().hex,))
+        db.executemany("INSERT OR IGNORE INTO tags(id,name,name_key,color) VALUES (?,?,?,?)",
+                       [(id, name, name.casefold(), color) for id, name, color in DEFAULT_TAGS])
+
+def all_tags(db):
+    return [dict(row) for row in db.execute("SELECT id,name,color FROM tags ORDER BY id")]
+
+def save_tag(db, fields, tag_id=None):
+    if not isinstance(fields, dict) or not fields or fields.keys() - {"name", "color"}:
+        raise ValueError("请提供标签名称或颜色")
+    previous = {}
+    if tag_id is not None:
+        if not 0 < tag_id < 2**63:
+            raise ValueError("标签不存在")
+        previous = db.execute("SELECT name,color FROM tags WHERE id=?", (tag_id,)).fetchone()
+        if previous is None:
+            raise ValueError("标签不存在")
+    tag = {**dict(previous), **fields}
+    name, color = tag.get("name"), tag.get("color")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 32 or any(ord(c) < 32 for c in name.strip()):
+        raise ValueError("标签名称请使用 1 至 32 个可见字符")
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ValueError("请选择有效的标签颜色")
+    name, color = name.strip(), color.lower()
+    if db.execute("SELECT 1 FROM tags WHERE name_key=? AND id!=?", (name.casefold(), tag_id or 0)).fetchone():
+        raise ValueError("已有同名标签")
+    if tag_id is None:
+        tag_id = db.execute("INSERT INTO tags(name,name_key,color) VALUES (?,?,?)",
+                            (name, name.casefold(), color)).lastrowid
+    else:
+        db.execute("UPDATE tags SET name=?,name_key=?,color=? WHERE id=?", (name, name.casefold(), color, tag_id))
+    return {"id": tag_id, "name": name, "color": color}
 
 def validate(item):
     for key in FIELDS:
@@ -84,8 +126,14 @@ def validate(item):
     if item["link"] and (urlparse(item["link"]).scheme not in ("http", "https") or not urlparse(item["link"]).netloc):
         raise ValueError("链接需为完整的 http 或 https 网址")
 
+def read_item(row):
+    item = dict(row)
+    item["completed"] = bool(item["completed"])
+    item["tag_ids"] = json.loads(item["tag_ids"])
+    return item
+
 def all_items(db):
-    return [dict(row) for row in db.execute(ACTIVE_ITEMS + " ORDER BY id DESC")]
+    return [read_item(row) for row in db.execute(ACTIVE_ITEMS + " ORDER BY id DESC")]
 
 def current_item(db, item_id, version):
     item = db.execute(ACTIVE_ITEMS + " AND id=?", (item_id,)).fetchone()
@@ -93,7 +141,7 @@ def current_item(db, item_id, version):
         raise ValueError("事项不存在")
     if type(version) is not int or version != item["version"]:
         raise ValueError("事项已变更，请刷新后重试")
-    return item
+    return read_item(item)
 
 def delete_item(db, item_id, version):
     current_item(db, item_id, version)
@@ -140,36 +188,46 @@ def conflicts(db, item):
     return result
 
 def prepare_item(db, patch, item_id=None, version=None):
-    if not isinstance(patch, dict) or not patch or patch.keys() - set(FIELDS):
+    if not isinstance(patch, dict) or not patch or patch.keys() - set(ITEM_FIELDS):
         raise ValueError("事项字段为空或包含未知字段")
     old = current_item(db, item_id, version) if item_id is not None else None
-    item = {k: old[k] if old else "" for k in FIELDS}
+    item = {k: old[k] for k in ITEM_FIELDS} if old else {**dict.fromkeys(FIELDS, ""), "completed": False, "tag_ids": []}
     item.update(patch)
     validate(item)
+    if type(item["completed"]) is not bool:
+        raise ValueError("完成状态须为是或否")
+    ids = item["tag_ids"]
+    if not isinstance(ids, list) or any(type(value) is not int or not 0 < value < 2**63 for value in ids):
+        raise ValueError("请使用已有标签的编号")
+    if ids and set(ids) - {row["id"] for row in db.execute("SELECT id FROM tags")}:
+        raise ValueError("有标签不存在，请从当前标签中选择")
+    item["tag_ids"] = list(dict.fromkeys(ids))
     return item
 
 def matching_item(db, item, excluded_id=None):
-    return db.execute(ACTIVE_ITEMS + """ AND title=? COLLATE NOCASE AND kind=? AND due=?
+    row = db.execute(ACTIVE_ITEMS + """ AND title=? COLLATE NOCASE AND kind=? AND due=?
         AND start=? AND planned_start=? AND id != ?""",
         (item["title"],item["kind"],item["due"],item["start"],item["planned_start"],excluded_id or 0)).fetchone()
+    return read_item(row) if row else None
 
 def save_item(db, patch, *, source="", item_id=None, version=None):
     item = prepare_item(db, patch, item_id, version)
+    values = (*[item[k] for k in FIELDS], item["completed"], json.dumps(item["tag_ids"]))
     duplicate = matching_item(db, item, item_id)
     if duplicate and item_id is not None:
         raise ValueError(f"已存在同名同时间的事项 #{duplicate['id']}")
     if duplicate:
         item_id, action = duplicate["id"], "existing"
     elif item_id is not None:
-        db.execute("UPDATE items SET " + ",".join(k+"=?" for k in FIELDS) +
-                   ",version=version+1 WHERE id=?", (*[item[k] for k in FIELDS],item_id))
+        db.execute("UPDATE items SET " + ",".join(k+"=?" for k in ITEM_FIELDS) +
+                   ",version=version+1 WHERE id=?", (*values,item_id))
         action = "updated"
     else:
-        columns = (*FIELDS,"source")
+        columns = (*ITEM_FIELDS,"source")
         item_id = db.execute("INSERT INTO items ("+",".join(columns)+") VALUES ("+
-                             ",".join("?" for _ in columns)+")", (*[item[k] for k in FIELDS],source)).lastrowid
+                             ",".join("?" for _ in columns)+")", (*values,source)).lastrowid
         action = "created"
-    saved = dict(db.execute(ACTIVE_ITEMS + " AND id=?", (item_id,)).fetchone())
+    saved = read_item(db.execute(ACTIVE_ITEMS + " AND id=?", (item_id,)).fetchone())
     return {"action": action, "item": saved, "conflicts": conflicts(db, saved)}
 
 def history(db, session):

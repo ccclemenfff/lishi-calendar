@@ -31,7 +31,7 @@
 
 
 /* A single framing is shared by the painting, live material and original ink paths. */
-.scene[data-painting]::before, .scene[data-painting] .scene-frame::before,
+.scene[data-painting] #painting-surface::before, .scene[data-painting] .scene-frame::before,
 .scene[data-painting] .scene-frame::after { display:none; }
 .scene[data-painting], .scene[data-painting] .scene-frame { background: var(--month-ink); }
 .scene[data-painting] .scene-frame, .scene[data-painting][data-workspace] .scene-frame {

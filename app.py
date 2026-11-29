@@ -8,7 +8,7 @@ from uuid import UUID
 
 from flask import Flask, Response, abort, jsonify, request, send_file
 from agent import ModelError, TurnConflict, complete, fetch_page, model_config, run_turn
-from calendar_store import all_items, connect, delete_item, history, initialize, save_item
+from calendar_store import all_items, all_tags, connect, delete_item, history, initialize, save_item, save_tag
 from icalendar_export import build_calendar
 from notice_drafts import approve_drafts, get_drafts
 
@@ -44,11 +44,23 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
         with closing(connect(path)) as db:
             return jsonify(all_items(db))
 
+    @app.get("/api/tags")
+    def tags():
+        with closing(connect(path)) as db:
+            return jsonify(all_tags(db))
+
+    @app.post("/api/tags")
+    @app.patch("/api/tags/<int:tag_id>")
+    def edit_tag(tag_id=None):
+        with closing(connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            return jsonify(save_tag(db, request.get_json(), tag_id))
+
     @app.get("/api/calendar.ics")
     def export_calendar():
         with closing(connect(path)) as db:
             calendar_uid = db.execute("SELECT export_uid FROM calendar_settings WHERE id=1").fetchone()[0]
-            content = build_calendar(all_items(db), calendar_uid)
+            content = build_calendar(all_items(db), calendar_uid, {tag["id"]: tag["name"] for tag in all_tags(db)})
         return Response(content, content_type="text/calendar; charset=utf-8", headers={
             "Content-Disposition": 'attachment; filename="lishi-calendar.ics"',
             "Cache-Control": "no-store",

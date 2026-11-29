@@ -132,7 +132,8 @@ class CalendarFlowTest(unittest.TestCase):
             """)
         db.close()
         self.client = create_app(legacy_path, self.complete).test_client()
-        self.assertEqual(self.client.get("/api/items").json[0]["title"], "旧事项")
+        migrated = self.client.get("/api/items").json[0]
+        self.assertEqual((migrated["title"], migrated["completed"], migrated["tag_ids"]), ("旧事项", False, []))
         path = "/api/items/1"
         self.assertEqual(self.client.delete(path, json={"version": 1}).status_code, 400)
         self.assertEqual(self.client.delete(path, json={"version": 2}).status_code, 204)
@@ -144,6 +145,45 @@ class CalendarFlowTest(unittest.TestCase):
         recreated = self.client.post("/api/items", json={"item": {"title": "旧事项", "kind": "task"}}).json
         self.assertEqual(recreated["action"], "created")
         self.assertGreater(recreated["item"]["id"], 1)
+
+    def test_completion_and_tag_edits_persist_across_restart(self):
+        defaults = self.client.get("/api/tags").json
+        self.assertGreater(len({tag["color"] for tag in defaults}), 1)
+        tag = self.client.post("/api/tags", json={"name": "实验排期", "color": "#6c598e"}).json
+        task = {"title": "交实验报告", "kind": "task", "due": "2030-04-12", "tag_ids": [tag["id"]]}
+        self.assertEqual(self.client.post("/api/items", json={"item": {**task, "tag_ids": [10000]}}).status_code, 400)
+        self.assertEqual(self.client.post("/api/tags", json={"name": " 实验排期 ", "color": "#000000"}).status_code, 400)
+        item = self.client.post("/api/items", json={"item": task}).json["item"]
+        path = f"/api/items/{item['id']}"
+        done = self.client.patch(path, json={"version": item["version"], "item": {"completed": True}}).json["item"]
+        self.assertEqual(done["tag_ids"], [tag["id"]])
+        tag_path = f"/api/tags/{tag['id']}"
+        renamed = self.client.patch(tag_path, json={"name": "实验提交", "color": "#486082"}).json
+        self.client = create_app(self.database, self.complete).test_client()
+        self.assertIn(renamed, self.client.get("/api/tags").json)
+        self.assertEqual(self.client.get("/api/items").json, [done])
+        exported = self.client.get("/api/calendar.ics").data.decode()
+        self.assertIn("CATEGORIES:实验提交\r\n", exported)
+        self.assertIn("STATUS:COMPLETED\r\n", exported)
+        reopened = self.client.patch(path, json={"version": done["version"], "item": {"completed": False}}).json["item"]
+        self.assertFalse(reopened["completed"])
+        self.assertEqual(reopened["tag_ids"], [tag["id"]])
+
+    def test_assistant_uses_current_custom_tags_and_keeps_them_on_reschedule(self):
+        tag = self.client.post("/api/tags", json={"name": "社团活动", "color": "#3d6a62"}).json
+        tag_id = tag["id"]
+        task = {"title": "交社团申请", "kind": "task", "tag_ids": [tag_id], "due": "2030-04-10"}
+        result = self.send("4月10日前交社团申请", call("search_items", query="社团申请"),
+                           call("create_item", item=task), {"content": "请确认"})
+        draft = result["drafts"][0]
+        self.assertIn('"name": "社团活动"', self.requests[-1][0]["content"])
+        self.assertEqual(draft["item"]["tag_ids"], [tag_id])
+        item = self.approve(draft["id"])[0]["item"]
+        self.client.patch(f"/api/tags/{tag_id}", json={"name": "学生社团"})
+        change = self.send("改到4月12日", call("search_items", id=item["id"]),
+                           call("update_item", id=item["id"], patch={"due": "2030-04-12"}), {"content": "请确认改期"})
+        self.assertIn('"name": "学生社团"', self.requests[-1][0]["content"])
+        self.assertEqual(change["drafts"][0]["item"]["tag_ids"], [tag_id])
 
     def test_calendar_export_keeps_distinct_times_and_encodes_chinese_text(self):
         task = {"title": "整理资料" * 20, "kind": "task", "due": "2030-04-12",
