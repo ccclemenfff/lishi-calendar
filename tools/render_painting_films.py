@@ -39,6 +39,7 @@ def blend(base, layer, alpha):
 
 class Painting:
     def __init__(self, scene, margin):
+        self.scene = scene
         reg = scene["surround"]
         im = Image.open(ART / reg["file"]).convert("RGB")
         im.thumbnail((2560, 1920), Image.Resampling.LANCZOS)
@@ -658,44 +659,8 @@ def iris(p):
 
 
 def geese(p):
-    # Centres and support ellipses measured on a 1050 x 629 facsimile. The small
-    # diagonal flock and the larger, scattered birds above both banks are individual marks.
-    birds = [
-        (208, 63, 12, 6),
-        (230, 78, 9, 5),
-        (244, 84, 11, 6),
-        (263, 93, 11, 7),
-        (279, 107, 11, 6),
-        (294, 116, 11, 6),
-        (336, 130, 10, 7),
-        (362, 136, 12, 6),
-        (392, 143, 11, 8),
-        (413, 151, 11, 6),
-        (431, 158, 11, 8),
-        (449, 170, 11, 7),
-        (469, 178, 11, 8),
-        (488, 184, 11, 6),
-        (580, 140, 13, 8),
-        (610, 183, 12, 7),
-        (550, 197, 13, 7),
-        (561, 211, 14, 8),
-        (593, 220, 14, 10),
-        (629, 199, 16, 8),
-        (616, 233, 15, 9),
-        (710, 249, 17, 10),
-        (624, 265, 17, 10),
-        (709, 269, 13, 10),
-        (667, 277, 12, 10),
-        (686, 282, 12, 9),
-        (753, 284, 14, 11),
-        (661, 299, 11, 10),
-        (697, 301, 13, 7),
-        (723, 305, 15, 7),
-        (779, 297, 12, 9),
-        (815, 298, 16, 7),
-        (758, 313, 12, 9),
-        (807, 370, 14, 8),
-    ]
+    # Hit targets and movable ink use the very same marks on the original paper.
+    birds = p.scene["object"]["birds"]
     gray = cv2.cvtColor(p.img, cv2.COLOR_RGB2GRAY)
     black = cv2.morphologyEx(
         gray, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 19))
@@ -703,7 +668,7 @@ def geese(p):
     masks = np.zeros_like(gray)
     # Trees and calligraphy outside these tight ellipses stay on the paper.
     for x, y, rx, ry in birds:
-        ellipse = ((p.x * 10.50 - x) / rx) ** 2 + ((p.y * 6.29 - y) / ry) ** 2 < 1
+        ellipse = ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 < 1
         masks[ellipse & (black > 3)] = 255
     erase = cv2.dilate(masks, np.ones((3, 3), np.uint8))
     bare = cv2.inpaint(p.img, erase, 3, cv2.INPAINT_TELEA)
@@ -727,20 +692,22 @@ def geese(p):
         63,
         71,
     ]
+    front_x = [72, 74, 77, 79, 82, 85, 88, 91, 94, 96]
+    front_y = [65, 61, 60, 60.3, 59.6, 58.8, 60.4, 61.6, 64.2, 68]
     stamps = []
     # Attribute overlapping support pixels to the nearest bird once.
     labels = np.zeros_like(gray)
     best = np.full_like(gray, 4, dtype="f4")
     for i, (x, y, rx, ry) in enumerate(birds):
-        d = ((p.x * 10.50 - x) / rx) ** 2 + ((p.y * 6.29 - y) / ry) ** 2
+        d = ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2
         nearer = d < best
         labels[nearer] = i
         best[nearer] = d[nearer]
     for i, (x, y, rx, ry) in enumerate(birds):
         box = p.pts(
             [
-                (x / 10.5 - (rx + 4) / 10.5, y / 6.29 - (ry + 4) / 6.29),
-                (x / 10.5 + (rx + 4) / 10.5, y / 6.29 + (ry + 4) / 6.29),
+                (x - rx - 0.4, y - ry - 0.65),
+                (x + rx + 0.4, y + ry + 0.65),
             ]
         )
         (l, top), (r, b) = box
@@ -748,7 +715,7 @@ def geese(p):
         patch *= (
             (labels[top : b + 1, l : r + 1] == i) & (erase[top : b + 1, l : r + 1] > 0)
         )[..., None]
-        ox, oy = (np.array([x / 10.5, y / 6.29]) * p.scale + p.origin) - [l, top]
+        ox, oy = (np.array([x, y]) * p.scale + p.origin) - [l, top]
         stamps.append((patch, ox, oy))
 
     def frame(t):
@@ -756,35 +723,28 @@ def geese(p):
             return p.img
         out = bare.copy()
         for i, ((x, y, rx, ry), (patch, ox, oy)) in enumerate(zip(birds, stamps)):
-            x0, y0 = x / 10.5, y / 6.29
             near = i >= 14
-            settle = near and i not in (14, 15, 17, 19, 21)
-            u = float(
-                np.clip(t * (1 + 0.12 * near) - 0.055 * ((i * 7) % 11) / 10, 0, 1)
-            )
-            run = 0.30 * u + 0.70 * ease(0, 1, u)
-            if settle:
-                end_x = min(91.8, x0 + 12.4 + (i % 4) * 1.2)
-                end_y = np.interp(end_x, trees_x, trees_y) + 4.8
-                if i == 33:
-                    end_x, end_y = 88.1, 65.8
-                x1 = x0 + (end_x - x0) * run
-                # A shallow initial glide, then an approach behind the treetops.
-                # Each bird keeps its forward speed and levels its wings on arrival.
-                y1 = y0 + (end_y - y0) * ease(0.09, 1, run) - 1.4 * np.sin(run * np.pi)
+            # Distant birds stay roughly in formation. The lower group fans out
+            # between two wooded banks and banks a little before descending.
+            front = near and (i % 3 != 0 or y > 55)
+            bank_x, bank_y = (front_x, front_y) if front else (trees_x, trees_y)
+            if near:
+                end_x = min(91.4, max(76 if front else 65, x + 9 + (i % 5) * 1.4))
             else:
-                x1 = x0 + (16.5 + (i % 6) * 0.8) * run
-                y1 = (
-                    y0
-                    - 3.4 * ease(0.18, 1, run)
-                    + 1.35 * np.sin(1.5 * np.pi * run + i * 0.04)
-                )
-                y1 -= 1.35 * np.sin(i * 0.04) * (1 - run)
+                end_x = 64.0 + i * 0.97
+            end_y = np.interp(end_x, bank_x, bank_y) + 5
+            delay = 0.014 + 0.071 * ((i * 7) % 11) / 10
+            land = 0.80 + (i % 7) * 0.023 if near else 0.92 + (i % 4) * 0.023
+            u = float(np.clip((t - delay) / (land - delay), 0, 1))
+            run = 0.22 * u + 0.78 * ease(0, 1, u)
+            arc = np.sin(np.pi * run)
+            x1 = x + (end_x - x) * run + (0.65 + (i % 3) * 0.32) * arc
+            y1 = y + (end_y - y) * ease(0.035, 1, run) - (2.4 if near else 3.9) * arc
             flap = np.sin(u * math.tau * (3.45 + 0.27 * (i % 4)) + i * 1.7)
             start = ease(0, 0.13, u)
-            glide = 1 - 0.77 * ease(0.58, 0.90, u)
-            scale = 1 + 0.15 * np.sin(np.pi * run) - (0.27 if settle else 0.05) * run
-            tilt = (0.14 if settle else -0.10) * np.sin(np.pi * run)
+            glide = 1 - 0.79 * ease(0.61, 0.92, u)
+            scale = 1 + 0.10 * arc - (0.28 if near else 0.17) * run
+            tilt = (0.12 + (i % 4) * 0.016) * arc
             stamp_x, stamp_y = np.array([x1, y1]) * p.scale + p.origin
             pad = int(np.ceil(max(patch.shape[:2]) * 0.91)) + 2
             l = max(0, int(stamp_x) - pad)
@@ -812,14 +772,11 @@ def geese(p):
                 patch, (ox + sx).astype("f4"), (oy + sy).astype("f4"), cv2.INTER_LINEAR
             )
             opacity = 1 + 0.25 * start
-            if settle:
-                paper_y = (yy - p.origin[1]) / p.scale[1]
-                horizon = np.interp((xx - p.origin[0]) / p.scale[0], trees_x, trees_y)
-                if i == 33:
-                    horizon = np.maximum(horizon, 61.4)
-                # Original dark twigs occlude ink sooner than the lighter gaps.
-                canopy = ease(horizon - 0.35, horizon + 2.35, paper_y)
-                opacity = opacity * (1 - start * canopy)
+            paper_y = (yy - p.origin[1]) / p.scale[1]
+            horizon = np.interp((xx - p.origin[0]) / p.scale[0], bank_x, bank_y)
+            # Individual wing tips pass below the local tree line before the body.
+            canopy = ease(horizon - 0.25, horizon + 2.15, paper_y)
+            opacity *= 1 - ease(0.54, 0.86, run) * canopy
             tile = out[top:b, l:r]
             tile[:] = np.uint8(
                 np.clip(tile - ink * np.asarray(opacity)[..., None], 0, 255)

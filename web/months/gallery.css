@@ -61,11 +61,24 @@
   opacity: .56;
 }
 /* A pale page or sail needs an amber falloff for the soft rim to read in daylight. */
-:where(.scene:is([data-painting="2"], [data-painting="8"], [data-painting="9"], [data-painting="10"], [data-painting="12"])) .paint-halo {
+:where(.scene:is([data-painting="2"], [data-painting="8"], [data-painting="9"], [data-painting="12"])) .paint-halo {
   stroke: #fff0c5;
   stroke-width: 9px;
   opacity: .66;
   filter: blur(5px) drop-shadow(0 0 7px #d39b53) drop-shadow(0 0 9px #a7774299);
+}
+/* A wash of warm ink follows the individual wings, including the smallest marks. */
+.scene[data-painting="10"] .paint-halo {
+  mix-blend-mode: multiply;
+  stroke: #a2784b;
+  stroke-width: clamp(2px, .24vw, 4px);
+  opacity: .50;
+  filter: blur(1.8px) drop-shadow(0 0 2.5px #cfac78);
+}
+.scene[data-painting="10"] [data-open]:is(:hover, :focus-visible, :active) .paint-halo {
+  stroke-width: clamp(3px, .32vw, 6px);
+  opacity: .78;
+  filter: blur(2.4px) drop-shadow(0 0 4px #be9357);
 }
 @media(max-width:780px) {
   .scene[data-painting][data-workspace] .scene-frame { height:clamp(86px,20dvh,192px); }

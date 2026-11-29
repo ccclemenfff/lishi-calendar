@@ -149,11 +149,18 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   }
   function drawObject() {
     const o = active.object;
-    const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
+    // Disjoint wing marks share one calendar action and one keyboard stop.
+    const d = o.birds
+      ? o.birds.map(([x, y, rx, ry]) =>
+          `M${x-rx},${y}a${rx},${ry} 0 1 0 ${2*rx},0a${rx},${ry} 0 1 0 ${-2*rx},0Z`
+        ).join(" ")
+      : "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
     button.setAttribute("aria-label", o.name + " · 打开月历");
     const light = node("g", { class: "object-light paint-halo", "aria-hidden": "true" });
     light.append(node("path", { d: o.rim, "vector-effect": "non-scaling-stroke" }));
-    button.replaceChildren(node("path", { d, class: "paint-hit" }), light);
+    const hit = node("path", { d, class: "paint-hit" });
+    if (o.birds) hit.style.strokeWidth = "18px";
+    button.replaceChildren(hit, light);
   }
   function show(next) {
     if (month === next) return;
