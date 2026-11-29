@@ -1,19 +1,17 @@
 "use strict";
 
 // The refracted bead and the Canvas fallback use the same lip and impact point.
-function lotusDew(view, t) {
+function lotusDew(t) {
   const clamp = v => Math.max(0, Math.min(1, v));
-  const smooth = v => v*v*(3-2*v);
-  const lip = Math.max(54, Math.min(87, view.x + view.w * .91));
-  const roll = smooth(clamp((t-.025)/.36));
-  const hang = smooth(clamp((t-.385)/.095));
-  const fall = clamp((t-.48)/.155);
-  const start = Math.min(41, lip-15);
-  const onLeaf = start + (lip-start)*roll;
-  const veinY = 54.2 - 7.15*Math.sin((onLeaf-32)/56*1.62);
-  const x = onLeaf + .65*hang + 2.1*fall;
-  const y = veinY + .75*hang + (63-veinY-.75)*fall*fall;
-  return {x, y, impact:lip+2.75, age:clamp((t-.635)/.365)};
+  const smooth = v => v * v * (3 - 2 * v);
+  const roll = smooth(clamp((t - .025) / .36));
+  const hang = smooth(clamp((t - .385) / .095));
+  const fall = clamp((t - .48) / .155);
+  // Follow the vein toward the scallop on the near rim, at the same point on every screen.
+  const x = 41 + 42.8 * roll + .45 * hang + 2.05 * fall;
+  const veinY = 50.8 - 3.85 * Math.sin(Math.PI * roll) + 1.55 * roll;
+  const y = veinY + .62 * hang + (63 - veinY - .62) * fall * fall;
+  return { x, y, impact: 86.3, age: clamp((t - .635) / .365) };
 }
 
 // Surface detail for the four paintings with continuous pointer gestures.
@@ -27,7 +25,7 @@ function createPaintingMarks(canvas) {
     return u * u * (3 - 2 * u);
   };
   const mix = (a, b, t) => a + (b - a) * t;
-  let view, contours;
+  let contours;
   function dot(x, y, r, color, ratio = 1) {
     if (r <= 0) return;
     c.fillStyle = color;
@@ -109,7 +107,7 @@ function createPaintingMarks(canvas) {
     c.globalAlpha = 1;
   }
   function lotus(t, hasSurface) {
-    const { x, y, impact, age } = lotusDew(view, t);
+    const { x, y, impact, age } = lotusDew(t);
     if (!hasSurface && t < .646) {
       c.globalAlpha = ramp(0,.09,t)*(1-ramp(.615,.646,t));
       dot(x,y,.76,"#648c78");
@@ -152,7 +150,6 @@ function createPaintingMarks(canvas) {
   function draw(month, t, bounds, hasSurface) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
-    view = bounds;
     const sx = canvas.width / bounds.w,
       sy = canvas.height / bounds.h;
     c.setTransform(sx, 0, 0, sy, -bounds.x * sx, -bounds.y * sy);

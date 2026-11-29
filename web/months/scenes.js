@@ -54,7 +54,7 @@ const monthPaintings = {
     ink: "#203b4a",
     accent: "#3c6879",
     light: "#ffefc6",
-    surround: {"file":"03-tower.webp","left":-6.120652,"top":-9.987516,"width":123.117569,"height":140.012484},
+    surround: {"file":"03-tower.webp","left":-6.120652,"top":-30.024969,"width":123.117569,"height":197.003745},
     film: "03.mp4",
     object: {
       name: "泰晤士河上的塔桥",

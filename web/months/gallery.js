@@ -246,7 +246,16 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     };
     film.onerror = film.onended = finish;
     scene.dataset.stroke = "";
-    filmTimer = setTimeout(finish, 1500);
+    filmTimer = setTimeout(() => {
+      if (!lifting()) return;
+      // A quick click can arrive while the full painting is still decoding.
+      // Let a live media request deliver its first frame before taking the fallback.
+      if (!film.error && (film.networkState === film.NETWORK_LOADING || film.readyState >= film.HAVE_METADATA)) {
+        filmTimer = setTimeout(finish, 3000);
+      } else {
+        finish();
+      }
+    }, 1500);
     film.currentTime = 0;
     film.play().catch(finish);
   }

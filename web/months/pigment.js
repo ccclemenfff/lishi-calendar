@@ -161,7 +161,7 @@ function createPigmentSurface(canvas) {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform4f(uniforms.camera, view.x / 100, view.y / 100, view.w / 100, view.h / 100);
     if (uniforms.dew) {
-      const {x, y, impact, age} = lotusDew(view, t);
+      const {x, y, impact, age} = lotusDew(t);
       gl.uniform4f(uniforms.dew, x/100, y/100, impact/100, age);
     }
     gl.uniform1f(uniforms.t, t);
