@@ -1,0 +1,11 @@
+test_admissions_read_then_ask_only_for_date (__main__.LiveDeepSeekTest.test_admissions_read_then_ask_only_for_date) ... ok
+test_museum_rules_lead_to_clarification_then_booking_reminder (__main__.LiveDeepSeekTest.test_museum_rules_lead_to_clarification_then_booking_reminder) ... ok
+test_notice_confirmation_and_followup (__main__.LiveDeepSeekTest.test_notice_confirmation_and_followup) ... ok
+test_pasted_lecture_event_keeps_unknown_end_empty (__main__.LiveDeepSeekTest.test_pasted_lecture_event_keeps_unknown_end_empty) ... ok
+test_public_page (__main__.LiveDeepSeekTest.test_public_page) ... ok
+test_public_recruitment_keeps_application_link_separate (__main__.LiveDeepSeekTest.test_public_recruitment_keeps_application_link_separate) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 49.646s
+
+OK
