@@ -118,8 +118,8 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       return Math.max(start, Math.min(start + available - span, framed));
     }
     // Put more of the extra width on the right, where the open calendar reads.
-    // The roundel and the illuminated folio have a natural central axis.
-    const share = active.effect === "glass" || active.effect === "turningLeaf" ? .5 : 1 / 3;
+    // The roundel and the astronomical dial have a natural central axis.
+    const share = active.effect === "glass" || active.effect === "volvelle" ? .5 : 1 / 3;
     const horizontal = w > 100 ? (100 - w) * share : Math.max(0, Math.min(100 - w, focus[0] - w / 2));
     const vertical = Math.max(Math.min(0, 100 - h), Math.min(Math.max(0, 100 - h), focus[1] - h / 2));
     return {

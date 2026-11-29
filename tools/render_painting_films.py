@@ -196,80 +196,191 @@ def winter(p):
     return frame
 
 
-def board(p):
-    # The fixed frame, top hand and the right-hand hinge occlude the swinging leaf.
-    corners = np.float32([(50.0, 29.1), (65.75, 27.9), (65.75, 54.6), (50.0, 54.15)])
-    src = p.pts(corners).astype("f4")
-    mask = p.mask(corners)
-    hatch = p.sample(46.1 + ((p.x - 50) * 0.18) % 2.8, 32.3 + ((p.y - 28) * 0.57) % 17)
-    back = blend(p.img, hatch, mask / 255)
-    # The cord stretches across the empty measuring frame at the level of the lute.
-    p.line(back, [(49.9, 41.4), (65.75, 36.6)], (86, 101, 132), 0.105)
+def aerostat(p):
+    # Trace the inked envelope separately from the cords holding the gallery.
+    # The positions are landmarks in a detail spanning 50..97% x and 0..46% y.
+    def detail(points):
+        return np.asarray(points) * [47 / 425, 46 / 570] + [50, 0]
+
+    envelope = detail(
+        [
+            (198, 56),
+            (203, 47),
+            (198, 44),
+            (198, 39),
+            (205, 34),
+            (207, 27),
+            (214, 22),
+            (218, 28),
+            (218, 34),
+            (225, 36),
+            (228, 44),
+            (224, 49),
+            (219, 50),
+            (221, 55),
+            (241, 57),
+            (265, 64),
+            (289, 73),
+            (313, 86),
+            (334, 103),
+            (353, 127),
+            (371, 157),
+            (384, 188),
+            (394, 218),
+            (399, 245),
+            (400, 268),
+            (397, 291),
+            (390, 322),
+            (379, 351),
+            (370, 365),
+            (363, 381),
+            (349, 407),
+            (324, 438),
+            (304, 458),
+            (285, 487),
+            (273, 509),
+            (273, 529),
+            (264, 535),
+            (232, 537),
+            (213, 542),
+            (198, 538),
+            (159, 537),
+            (153, 531),
+            (152, 518),
+            (148, 518),
+            (148, 510),
+            (157, 508),
+            (153, 496),
+            (143, 472),
+            (125, 447),
+            (104, 425),
+            (87, 402),
+            (72, 377),
+            (61, 363),
+            (52, 341),
+            (43, 314),
+            (36, 284),
+            (31, 253),
+            (31, 223),
+            (35, 193),
+            (45, 161),
+            (58, 136),
+            (74, 115),
+            (92, 99),
+            (112, 84),
+            (139, 69),
+            (167, 60),
+        ]
+    )
+    mask = p.mask(envelope)
+    for start, end in [
+        ((65, 365), (152, 514)),
+        ((360, 371), (272, 514)),
+        ((79, 377), (163, 513)),
+    ]:
+        p.line(mask, detail([start, end]), 255, 0.14)
+    matte = cv2.GaussianBlur(mask, (0, 0), 0.55)
+    pad = max(3, round(p.scale[0] * 1.15))
+    hole = (
+        cv2.dilate(
+            mask,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * pad + 1, 2 * pad + 1)),
+        )
+        > 0
+    )
+    # Horizontal hatch marks continue through the vacated sky at their original height.
+    filled = p.img.copy()
+    grain = p.sample(43 + 8 * np.sin((p.x - 55) * 0.095), p.y).astype("f4")
+    grain -= cv2.GaussianBlur(grain, (0, 0), 2.4 * p.scale[0])
+    for row in np.flatnonzero(hole.any(axis=1)):
+        span = np.flatnonzero(hole[row])
+        lo, hi = span[0], span[-1]
+        left = np.median(p.img[row, max(0, lo - 12) : lo], axis=0)
+        right = np.median(p.img[row, hi + 1 : hi + 13], axis=0)
+        u = np.linspace(0, 1, hi - lo + 1)[:, None]
+        patch = left * (1 - u) + right * u + grain[row, lo : hi + 1] * 0.78
+        filled[row, lo : hi + 1] = np.uint8(np.clip(patch, 0, 255))
+    back = blend(
+        p.img, filled, cv2.GaussianBlur(np.uint8(hole) * 255, (0, 0), 0.7) / 255
+    )
+    cx, cy = 73.8, 19.5
 
     def frame(t):
-        theta = 1.36 * ease(0.06, 0.77, t) + 0.065 * math.sin(
-            max(0, t - 0.77) * 26
-        ) * math.exp(-max(0, t - 0.77) * 10)
-        if t < 0.06:
-            return p.img
-        span = 15.75 * math.cos(theta)
-        z = math.sin(theta)
-        dst = p.pts(
-            [
-                (65.75 - span, 29.1 - 4.0 * z),
-                (65.75, 27.9),
-                (65.75, 54.6),
-                (65.75 - span, 54.15 + 3.5 * z),
-            ]
+        travel = 0.76 * ease(0.025, 1.06, t) + 0.24 * t * t
+        scale = 1 - 0.17 * travel
+        x = (p.x - cx + 19.5 * travel) / scale
+        y = (p.y - cy + 13.8 * travel) / scale
+        basket = ease(10, 23, y)
+        swing = 2.8 * math.sin(2.4 * math.pi * t) * ease(0, 0.19, t) * (1 - 0.46 * t)
+        fullness = 1 + 0.041 * math.sin(math.pi * ease(0, 0.63, t)) * (1 - basket)
+        mx = ((cx + (x - basket * swing) / fullness) * p.scale[0] + p.origin[0]).astype(
+            "f4"
+        )
+        my = (
+            (cy + y - 0.98 * basket * math.sin(2.1 * math.pi * t) * ease(0, 0.2, t))
+            * p.scale[1]
+            + p.origin[1]
         ).astype("f4")
-        mat = cv2.getPerspectiveTransform(src, dst)
-        out = back.copy()
-        shade = dst.copy()
-        shade[[0, 3]] += p.scale * [2.0 * z, 1.3 * z]
-        shadow = np.zeros_like(mask)
-        cv2.fillConvexPoly(shadow, shade.astype("i4"), 255)
-        shadow = cv2.GaussianBlur(shadow, (0, 0), max(1.0, z * p.scale[0] * 0.34))
-        out = blend(out, np.full_like(out, (49, 57, 83)), shadow / 255 * 0.35 * z)
-        texture = cv2.warpPerspective(
-            p.img, mat, (p.w, p.h), borderMode=cv2.BORDER_REPLICATE
-        )
-        texture = np.uint8(texture * (1 - 0.18 * z))
-        alpha = cv2.warpPerspective(mask, mat, (p.w, p.h)) / 255
-        out = blend(out, texture, alpha)
-        cv2.line(
-            out,
-            tuple(dst[0].astype(int)),
-            tuple(dst[3].astype(int)),
-            (93, 100, 119),
-            max(1, int(z * p.scale[0] * 0.24)),
-            cv2.LINE_AA,
-        )
-        return out
+        movable = cv2.remap(p.img, mx, my, cv2.INTER_LINEAR)
+        alpha = cv2.remap(matte, mx, my, cv2.INTER_LINEAR) / 255
+        shot = blend(back, movable, alpha)
+        return cv2.addWeighted(p.img, 1 - ease(0, 0.10, t), shot, ease(0, 0.10, t), 0)
 
     return frame
 
 
-def branches(p):
-    # Register trunks at the fence. Upper branches lag the first gust and overshoot on release.
-    root = np.clip((54 - p.y) / 44, 0, 1.16)
-    tree = ease(5, 21, p.x) * (1 - ease(65, 79, p.x))
-    roofline = np.interp(
-        p.x, [0, 19, 38, 45, 60, 72, 85, 100], [48, 49, 52, 40, 39, 36, 27, 26]
+def specimen(p):
+    # Register the museum's contact print underneath its three terminal leaflets.
+    print_image = np.asarray(Image.open(ART / "03.webp").convert("RGB"))
+    leaf_mask = np.asarray(Image.open(ART / "03-specimen-mask.webp").convert("L"))
+    h, w = leaf_mask.shape
+    sx = (p.x * w / 100 - 0.5).astype("f4")
+    sy = (p.y * h / 100 - 0.5).astype("f4")
+    mask = cv2.remap(leaf_mask, sx, sy, cv2.INTER_LINEAR)
+    paper = cv2.remap(print_image, sx, sy, cv2.INTER_LINEAR)
+    restore = (
+        cv2.GaussianBlur(cv2.dilate(mask, np.ones((11, 11), np.uint8)), (0, 0), 1.15)
+        / 255
     )
-    weight = root**1.30 * tree * (1 - ease(roofline - 3, roofline + 1, p.y))
+    back = blend(p.img, paper, restore)
+    # Premultiplied pigment prevents a blue fringe as the serrated edges leave the paper.
+    alpha = mask.astype("f4") / 255
+    pigment = np.maximum(
+        0, p.img.astype("f4") - back.astype("f4") * (1 - alpha[..., None])
+    )
+    shadow_color = np.float32([19, 37, 49])
 
     def frame(t):
-        lag = 0.12 * np.clip((50 - p.y) / 50, 0, 1)
-        u = np.maximum(0, t - lag)
-        bend = 5.3 * ease(0.025, 0.29, u) * (1 - ease(0.31, 0.65, u))
-        rebound = (
-            -2.65
-            * np.sin(np.clip((u - 0.48) / 0.52, 0, 1) * 2.6 * np.pi)
-            * np.exp(-np.maximum(0, u - 0.48) * 4.7)
-            * ease(0.48, 0.58, u)
+        if t <= 0:
+            return p.img
+        pull = ease(0.16, 0.87, t)
+        lift = ease(0, 0.48, t)
+        x_shift = -128 * pull
+        y_shift = 57 * pull
+        # The stalk is picked up first. The tips trail and flex as the specimen tilts.
+        squash = 1 - 0.12 * lift
+        x = (p.x - x_shift - 8) / squash + 8
+        along = np.clip((x - 15) / 85, 0, 1)
+        flight = ease(0.015 + 0.23 * along, 0.38 + 0.22 * along, t)
+        height = (8 + 10 * (1 - along)) * flight
+        arc = 3.1 * np.sin(along * math.pi * 1.9 - 6.2 * t) * flight
+        y = 60 + (p.y - 60 - y_shift + height - arc) / (1 - 0.15 * flight)
+        mx = (x * p.scale[0] + p.origin[0]).astype("f4")
+        my = (y * p.scale[1] + p.origin[1]).astype("f4")
+        a = cv2.remap(alpha, mx, my, cv2.INTER_LINEAR)
+        color = cv2.remap(pigment, mx, my, cv2.INTER_LINEAR)
+        # The raised leaf casts its own displaced shadow, revealing the white print.
+        shade = cv2.remap(
+            alpha,
+            (mx - 3.8 * flight * p.scale[0]).astype("f4"),
+            (my - 6.4 * flight * p.scale[1]).astype("f4"),
+            cv2.INTER_LINEAR,
         )
-        dx = (bend + rebound) * weight
-        return p.sample(p.x - dx, p.y - dx * 0.15 + np.sin(p.x * 0.11) * dx * 0.16)
+        shade = cv2.GaussianBlur(shade, (0, 0), max(0.7, 0.42 * p.scale[0] * lift))
+        base = blend(back, shadow_color, shade * 0.43 * lift)
+        light = 1 + 0.10 * flight - 0.09 * flight * along
+        out = base * (1 - a[..., None]) + color * light[..., None]
+        return np.uint8(np.clip(out, 0, 255))
 
     return frame
 
@@ -680,131 +791,34 @@ def geese(p):
     return frame
 
 
-def folio(p):
-    # Both covers rest on the original lectern. The loose leaf curls about its gutter.
-    st = np.array([77.15, 59.65])
-    sb = np.array([77.95, 63.56])
-    rt = np.array([84.95, 57.63])
-    rb = np.array([90.00, 60.76])
-    lt = np.array([72.18, 57.98])
-    lb = np.array([68.47, 60.68])
-    tile = np.float32([(0, 0), (319, 0), (319, 169), (0, 169)])
-    rq = [st, rt, rb, sb]
-    src = cv2.warpPerspective(
-        p.img, cv2.getPerspectiveTransform(p.pts(rq).astype("f4"), tile), (320, 170)
-    )
-    ink = src.copy()
-
-    def write_page(im, offset):
-        for i in range(7):
-            y = 32 + i * 16
-            for j in range(16):
-                x = 47 + j * 14
-                if i < 2 and j < 3:
-                    continue
-                y0 = y + (j % 3) - 1
-                line = np.int32(
-                    [
-                        (x, y0 + 2),
-                        (x + 2, y0 - 4),
-                        (x + 3, y0 + 1),
-                        (x + 6, y0 - 4),
-                        (x + 7, y0 + 1),
-                        (x + 9, y0),
-                    ]
-                )
-                cv2.polylines(
-                    im,
-                    [line],
-                    False,
-                    (107, 78, 58) if i != offset else (154, 70, 51),
-                    1,
-                    cv2.LINE_AA,
-                )
-        cv2.rectangle(im, (42, 21), (79, 56), (141, 66, 53), -1)
-        cv2.rectangle(im, (44, 23), (77, 54), (196, 153, 76), 1)
-        cv2.ellipse(im, (60, 38), (9, 11), 0, -94, 91, (222, 191, 116), 3, cv2.LINE_AA)
-        cv2.line(im, (56, 27), (56, 49), (226, 192, 111), 3, cv2.LINE_AA)
-
-    write_page(ink, 3)
-    verso = cv2.flip(src, 1)
-    write_page(verso, 4)
-    paper = p.img.copy()
-
-    def put(im, tex, dst):
-        q = p.pts(dst).astype("f4")
-        m = cv2.getPerspectiveTransform(tile, q)
-        patch = cv2.warpPerspective(tex, m, (p.w, p.h), borderMode=cv2.BORDER_REPLICATE)
-        return blend(im, patch, p.mask(dst) / 255)
-
-    under = put(paper, ink, rq)
+def volvelle(p):
+    # Only the actual movable disc rotates. Distances use image pixels so the fixed
+    # outer zodiac and the engraved cap on the brass pin remain concentric.
+    cx, cy = 50.45, 56.98
+    aspect = p.scale[0] / p.scale[1]
+    x, y = p.x - cx, (p.y - cy) / aspect
+    radius = np.hypot(x, y)
+    disc = (1 - ease(37.55, 37.78, radius)) * ease(5.61, 5.94, radius)
 
     def frame(t):
-        u = ease(0.065, 0.88, t)
-        if not u:
-            return paper
-        out = under.copy()
-
-        # Each narrow surface element has its own angle and depth as the curl travels to the spine.
-        def edge(s):
-            theta = np.pi * u + np.sin(np.pi * u) * 0.88 * (s - 0.25)
-            cs = np.cos(theta) * s
-            lift = np.sin(theta) * s
-            top = st + ((rt - st) if cs >= 0 else (st - lt)) * cs
-            bottom = sb + ((rb - sb) if cs >= 0 else (sb - lb)) * cs
-            top = top + np.array([-0.32, -4.75]) * lift
-            bottom = bottom + np.array([0.28, -5.65]) * lift
-            return top, bottom, theta
-
-        a, b, ang = edge(1)
-        shadow = p.mask(
-            [
-                st,
-                sb,
-                b + np.array([0.9, 0.4]) * np.sin(u * np.pi),
-                a + np.array([0.7, 0.4]) * np.sin(u * np.pi),
-            ]
-        )
-        shadow = cv2.GaussianBlur(shadow, (0, 0), max(0.5, p.scale[0] * 0.19))
-        out = blend(
-            out,
-            np.full_like(out, (72, 45, 29)),
-            shadow / 255 * np.sin(u * np.pi) * 0.39,
-        )
-        for k in range(28):
-            v = k / 28
-            w = (k + 1) / 28
-            ta, ba, ang = edge(v)
-            tb, bb, _ = edge(w)
-            tex = src if ang < np.pi / 2 else verso
-            strip = tex[:, round(319 * v) : max(round(319 * v) + 1, round(319 * w) + 1)]
-            shade = 1 - 0.20 * np.sin(ang) ** 2
-            strip = np.uint8(strip * shade)
-            q = p.pts([ta, tb, bb, ba]).astype("f4")
-            if abs(cv2.contourArea(q)) < 0.4:
-                continue
-            source = np.float32(
-                [(0, 0), (strip.shape[1] - 1, 0), (strip.shape[1] - 1, 169), (0, 169)]
-            )
-            mat = cv2.getPerspectiveTransform(source, q)
-            colored = cv2.warpPerspective(
-                strip, mat, (p.w, p.h), borderMode=cv2.BORDER_REPLICATE
-            )
-            cv2.copyTo(colored, p.mask([ta, tb, bb, ba]), out)
-        p.line(out, [a, b], (177, 146, 109), 0.105)
-        return out
+        drive = ease(0.025, 0.87, t)
+        settle = ease(0.77, 0.90, t) * (1 - ease(0.90, 1, t))
+        angle = math.radians(-154 * drive - 1.45 * settle)
+        c, s = math.cos(angle), math.sin(angle)
+        turn = p.sample(cx + c * x + s * y, cy + (-s * x + c * y) * aspect)
+        return blend(p.img, turn, disc)
 
     return frame
 
 
 TAKES = {
     1: (winter, (-9, 0, 109, 152), 2.58),
-    2: (board, (42, 20, 70, 62), 1.85),
-    3: (branches, (-5, -2, 86, 58), 2.22),
+    2: (aerostat, (27, -20, 100, 47), 2.72),
+    3: (specimen, (-20, 10, 104, 120), 2.58),
     8: (swell, (-19, -40, 116, 134), 2.85),
     9: (iris, (29, 17, 60, 40), 1.92),
     10: (geese, (14, 1, 81, 39), 2.82),
-    12: (folio, (64, 50, 94, 68), 1.93),
+    12: (volvelle, (10, 27, 91, 86), 2.46),
 }
 
 

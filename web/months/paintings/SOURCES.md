@@ -1,14 +1,14 @@
 # 画内物件的来源
 
-每张主画来自一幅作品。下列取景保留画中元素的相对位置，蓝铅笔、冷青色与套色三种处理仅改变笔调或色阶。
+下列取景保留各幅作品中的物件。二月保留着色铜版的排线，三月用原有叶缘和纹理复原覆盖在蓝晒上的枝梢，十二月的边幅取自同一部星历图。
 
-宽屏和竖屏共用原画坐标。超出旧裁幅时，彩窗、手抄本、荷塘等画面优先取回馆藏扫描中的原有边缘。仍需补幅的部分取材于同一作品的纸纹、木刻排线、水彩、水面或桌面笔触。
+宽屏和竖屏共用原画坐标。超出旧裁幅时，彩窗、星历图、荷塘等画面优先取回馆藏扫描中的原有边缘。仍需补幅的部分取材于同一作品的纸纹、木刻排线、水彩、水面或桌面笔触。
 
 | 月份 | 原作 | 在原画中寻找的线索 |
 | --- | --- | --- |
 | 一月 | 广重，[《内川暮雪》](https://www.clevelandart.org/art/1940.987) | 雪中茅屋、归人和远舟，留白雪地可承接诗句 |
-| 二月 | 丢勒，[《描绘鲁特琴的制图者》](https://www.metmuseum.org/art/collection/search/387741)，转蓝铅笔色阶 | 制图者手边的活动画板、测线、琴 |
-| 三月 | [《City Island, New York》](https://www.clevelandart.org/art/1997.47)，蓝晒 | 原有围栏是一整片受光面，树影随光照留下时痕 |
+| 二月 | [《Expérience aërostatique faite à Lyon》](https://www.loc.gov/pictures/collection/tisc/item/2002721992/)，1784 年着色版画，美国国会图书馆 | 广场上空的气囊、吊绳与观景吊篮 |
+| 三月 | 安娜·阿特金斯，[《Spiraea aruncus (Tyrol)》](https://www.metmuseum.org/art/collection/search/285421)，大都会艺术博物馆 | 绣线菊的复叶、细柄和它们在感光纸上留下的白影 |
 | 四月 | [《Woman Addressing a Peacock》](https://www.clevelandart.org/art/2018.159) | 原画孔雀的羽眼能逐枚数日 |
 | 五月 | [《Lotuses, Insects, and Birds》](https://www.clevelandart.org/art/1985.18)，冷青色阶 | 原有荷叶、花蕾与水鸟，叶脉可留下物候记录 |
 | 六月 | [《Stained Glass Roundel with an Angel Holding a Scroll》](https://www.clevelandart.org/art/1921.105) | 天使手中已写字的长卷，彩窗原有的铅线与透光 |
@@ -17,4 +17,4 @@
 | 九月 | [《Poster for the Lembrée Gallery》](https://www.clevelandart.org/art/1968.257)，套色处理 | 女子手里的画稿、画架上的另一张纸和壁挂电话 |
 | 十月 | 谷文晁，1788 年，[《潇湘八景·平沙落雁》](https://www.clevelandart.org/art/1980.188.4)，克利夫兰艺术博物馆 CC0 图像 | 雁阵、芦岸和江亭 |
 | 十一月 | 项目原画《立石》 | 石碑、撬杠、石楔 |
-| 十二月 | [《Leaf from a Book of Hours: The Annunciation》](https://www.clevelandart.org/art/2014.24.a) | 人物之间飘动的报信绶带与跪读的时祷书 |
+| 十二月 | 彼得·阿皮安，[《Astronomicum Caesareum》](https://www.metmuseum.org/art/collection/search/337061)，1540 年，大都会艺术博物馆 | 带有彩色交食龙的活动盘、中央铆钉和十二宫刻度 |
