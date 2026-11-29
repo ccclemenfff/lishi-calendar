@@ -118,7 +118,7 @@ function createPaintingMarks(canvas) {
   }
   // The flame and warm glaze carry the worn page's ridges and ochre pigment.
   // Both render paths use the same brushwork, anchored in the visible charred wick.
-  let flame, glaze;
+  let flame, glaze, candlePlate;
   function candle(t) {
     const lit = ramp(.04, .36, t);
     if (!lit) return;
@@ -126,7 +126,7 @@ function createPaintingMarks(canvas) {
     const breath = Math.sin(t * 9) * .65 + Math.sin(t * 17) * .35;
     if (glaze.complete && glaze.naturalWidth) {
       c.globalAlpha = lit * (.96 + .04 * breath);
-      c.drawImage(glaze, 0, 0, 100, 100);
+      c.drawImage(glaze, candlePlate.left, candlePlate.top, candlePlate.width, candlePlate.height);
     }
     if (flame.complete && flame.naturalWidth) {
       c.globalAlpha = lit;
@@ -140,6 +140,7 @@ function createPaintingMarks(canvas) {
   }
   function prepare(data) {
     if (data.effect === "candlelight" && !flame) {
+      candlePlate = data.surround;
       flame = new Image();
       glaze = new Image();
       flame.src = "/assets/months/paintings/07-flame.webp";
