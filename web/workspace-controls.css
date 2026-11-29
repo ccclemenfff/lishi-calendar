@@ -3,6 +3,17 @@
   --control-radius: 11px;
   --card-radius: 15px;
 }
+[interestfor="control-hint"] { interest-delay: .45s .08s; }
+#control-hint {
+  display: none; position: fixed; inset: auto; position-area: block-end; position-try-fallbacks: flip-block;
+  margin: 6px; width: max-content; max-width: min(15rem, calc(100vw - 16px));
+  padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 9px; color: var(--ink); background: color-mix(in srgb, var(--paper) 87%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 9%, transparent);
+  backdrop-filter: blur(8px); font-size: .8rem; line-height: 1.45; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#control-hint:popover-open { display: block; }
 .workspace-panel .paper-control, .workspace-panel .filter-views button,
 .workspace-panel .calendar-modes button, .workspace-panel .item-edit,
 .workspace-panel .setting-chip, .workspace-panel .icon-action,

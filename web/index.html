@@ -44,7 +44,7 @@
 </div>
 <div id="week-view" class="week-view" aria-label="本周安排" hidden><div id="week-days"></div></div>
 </section>
-<section id="agenda" aria-labelledby="agenda-title" hidden><header class="page-head"><div><p id="agenda-context" class="page-meta"></p><h2 id="agenda-title" class="page-title">事项</h2></div><div class="nav section-actions"><a class="paper-control" href="/api/calendar.ics" title="下载 .ics 文件" download>导出日历</a><button id="add" type="button" aria-controls="item-composer" aria-expanded="false" class="paper-control dark">新建事项</button></div></header>
+<section id="agenda" aria-labelledby="agenda-title" hidden><header class="page-head"><div><p id="agenda-context" class="page-meta"></p><h2 id="agenda-title" class="page-title">事项</h2></div><div class="nav section-actions"><a class="paper-control" href="/api/calendar.ics" download>导出日历</a><button id="add" type="button" aria-controls="item-composer" aria-expanded="false" class="paper-control dark">新建事项</button></div></header>
 <form id="item-composer" aria-label="快速新建事项" hidden>
   <div class="composer-heading"><input id="new-item-title" aria-label="事项名称" maxlength="500" placeholder="写下事项名称…" required autocomplete="off"><button class="dark" type="submit">添加</button><button id="close-composer" class="icon-close" type="button" aria-label="取消新建">×</button></div>
   <div id="composer-options" class="composer-options" role="group" aria-label="事项设置"></div>
@@ -52,7 +52,7 @@
 </form>
 <div class="filters"><div class="filter-views" role="group" aria-label="筛选事项"><button data-view="day" aria-pressed="true">当天</button><button data-view="all" aria-pressed="false">全部</button><button data-view="undated" aria-pressed="false">无日期</button></div><div class="agenda-tools"><input id="filter" type="search" aria-label="搜索事项或标签" placeholder="搜索事项或标签"></div></div><div id="items"></div>
 <details id="completed-items" hidden><summary id="completed-label"></summary><div id="completed-list"></div></details></section>
-<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="page-head"><div><p id="model-status" class="page-meta" role="status"></p><h2 id="assistant-heading" class="page-title">通知助手</h2></div><div class="assistant-actions"><button id="model-settings-open" class="paper-control" type="button" aria-label="配置模型 API" title="配置模型 API" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h5m5 0h6M4 17h10m5 0h1"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg></button><button id="history-open" class="paper-control" type="button" popovertarget="chat-history" aria-haspopup="dialog" aria-label="历史会话" title="历史会话">历史会话</button><button id="new-chat" class="paper-control" title="开启一段新对话">新对话</button></div></header>
+<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="page-head"><div><p id="model-status" class="page-meta" role="status"></p><h2 id="assistant-heading" class="page-title">通知助手</h2></div><div class="assistant-actions"><button id="model-settings-open" class="paper-control" type="button" aria-label="配置模型 API" interestfor="control-hint" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h5m5 0h6M4 17h10m5 0h1"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg></button><button id="history-open" class="paper-control" type="button" popovertarget="chat-history" aria-haspopup="dialog" aria-label="历史会话">历史会话</button><button id="new-chat" class="paper-control">新对话</button></div></header>
 <section id="chat-history" popover="auto" role="dialog" aria-labelledby="history-title">
   <h3 id="history-title">历史会话</h3>
   <div id="history-list"></div>
@@ -73,7 +73,7 @@
 <div id="notice" class="toast" role="status" hidden></div>
 <dialog id="model-settings" aria-labelledby="model-settings-title">
 <form id="model-settings-form">
-  <header><h2 id="model-settings-title">配置模型 API</h2><button type="button" id="model-settings-close" aria-label="关闭 API 设置">×</button></header>
+  <header><h2 id="model-settings-title">配置模型 API</h2><button type="button" id="model-settings-close" interestfor="control-hint" aria-label="关闭 API 设置">×</button></header>
   <label>提供厂商<select id="api-provider" required></select></label>
   <div class="model-choice"><label>模型<select id="api-model" required></select></label><button type="button" id="api-model-list">读取模型列表</button></div>
   <label id="api-custom-row" hidden>模型或接入点 ID<input id="api-custom" maxlength="200" spellcheck="false" autocomplete="off" placeholder="填入厂商控制台中的 ID"></label>
@@ -84,4 +84,5 @@
   <footer><button id="model-settings-reset" type="button" hidden>清除配置</button><button id="model-settings-save" type="submit" class="dark">保存配置</button></footer>
 </form>
 </dialog>
+<div id="control-hint" popover="hint" aria-hidden="true"></div>
 </body></html>

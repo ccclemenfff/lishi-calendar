@@ -109,7 +109,8 @@ function tagPicker(body, getAssigned, assign, isActive, setError) {
 function iconOnly(node, key, label) {
   node.replaceChildren(itemIcon(key));
   node.setAttribute("aria-label", label);
-  node.title = label;
+  if (node.closest("#scene")) node.title = label;
+  else node.setAttribute("interestfor", "control-hint");
   return node;
 }
 function actionButton(label, fn, cls) {

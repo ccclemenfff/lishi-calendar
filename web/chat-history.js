@@ -38,7 +38,6 @@ function setupChatHistory() {
         $("message").focus();
       }), "history-name");
       if (entry.id === session) open.setAttribute("aria-current", "true");
-      open.title = entry.title;
       const cancel = () => draw(entry.id);
       const rename = iconButton("edit", "重命名 · " + entry.title, () => {
         const form = el("form", undefined, "history-edit");

@@ -425,8 +425,7 @@ function calendarSummary(item, day, week = false) {
   const stamp = start.slice(0,10) < day ? "跨日" : start.slice(11) || "全天";
   const detail = [...itemTiming(item, day, types), types.includes("due") && "截止 " + item.due.replace("T", " ")].filter(Boolean).join(" · ");
   const button = actionButton("", () => itemEditing.open(item, null, button), "summary-open");
-  button.title = item.title + " · " + detail;
-  button.setAttribute("aria-label", (item.completed ? "已完成 · " : "") + button.title + "，查看详情");
+  button.setAttribute("aria-label", (item.completed ? "已完成 · " : "") + item.title + " · " + detail + "，查看详情");
   button.setAttribute("aria-controls", "item-drawer");
   const title = el("span", item.title, "summary-title");
   const time = el("span", !week && type === "due" ? "截止 " + stamp : stamp, "summary-time");
@@ -462,7 +461,7 @@ function itemRow(item, day) {
   const content = el("div", undefined, "item-content");
   const title = el("button", undefined, "item-name");
   title.append(el("strong", item.title));
-  title.title = "点击改名";
+  title.setAttribute("aria-description", "点击改名");
   title.onclick = () => { itemEditing.select(item,row); itemEditing.rename(item, title); };
   content.append(title);
   const timing = itemTiming(item, day, ["event", "plan"]);
@@ -477,7 +476,6 @@ function itemRow(item, day) {
     const time = el("time", item.due.slice(5).replace("-", "/").replace("T", " "));
     time.dateTime = item.due;
     due.append(flag, "截止 ", time);
-    due.title = item.due.replace("T", " ") + " 截止";
     content.append(due);
   }
   appendTags(content, item);
@@ -930,6 +928,17 @@ function updateModelStatus(status) {
   $("model-status").textContent = modelStatus;
   $("assistant-setup").hidden = status.configured;
 }
+const controlHint = $("control-hint");
+controlHint.addEventListener("beforetoggle", event => {
+  if (event.newState === "open") {
+    const label = event.source?.getAttribute("aria-label");
+    if (!label) { event.preventDefault(); return; }
+    event.target.textContent = label.split(" · ", 1)[0];
+  }
+});
+document.addEventListener("click", () => {
+  if (controlHint.matches(":popover-open")) controlHint.hidePopover();
+}, true);
 setupModelSettings(updateModelStatus);
 async function start() {
   renderCalendar();

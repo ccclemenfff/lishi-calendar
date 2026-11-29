@@ -115,8 +115,7 @@ function createItemEditing() {
     if (extras.includes(key)) b.setAttribute("aria-controls","inline-property");
     else { b.setAttribute("aria-haspopup","dialog"); b.setAttribute("aria-controls",pop.id); }
     if (value && key !== "source") b.dataset.filled = "";
-    b.title = labels[key] + (value && key !== "source" ? " · "+value : "");
-    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-label", labels[key] + (value && key !== "source" ? " · "+value : ""));
     if (s.mode === "menu") b.onkeydown = e => {
       if (e.key === "ArrowRight") { e.preventDefault(); if (s.field !== key) showField(s,key,b); }
     };
@@ -129,6 +128,7 @@ function createItemEditing() {
       if (key === "tags" && value) appendTags(b,s.item);
       else if (key !== "delete" && key !== "source") b.append(el("small", value || "＋"));
     }
+    if (compact && !b.textContent) b.setAttribute("interestfor", "control-hint");
     return b;
   }
   function draw(s) {
@@ -145,7 +145,7 @@ function createItemEditing() {
       $("composer-options").replaceChildren(...controls,more);
     } else {
       const title = actionButton(s.item.title, () => rename(s.item,title),"editable-heading");
-      title.title = "点击改名";
+      title.setAttribute("aria-description", "点击改名");
       if (s.mode === "drawer") {
         $("drawer-title").replaceChildren(title);
         $("drawer-settings").replaceChildren(...controls);
