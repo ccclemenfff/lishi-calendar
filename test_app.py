@@ -94,6 +94,65 @@ class CalendarFlowTest(unittest.TestCase):
                           "end": "2030-04-11T15:00"}, {k: saved[0][k] for k in (*item, "id")})
         self.assertEqual(saved[0]["source"], notice)
 
+    def test_confirm_completion_only_for_the_paid_item(self):
+        from agent import TOOLS
+        tools = {t["function"]["name"]: t["function"]["parameters"] for t in TOOLS}
+        for name in ("update_item", "revise_draft"):
+            self.assertEqual(tools[name]["properties"]["patch"]["properties"]["completed"]["type"], "boolean")
+        proposals = self.send("缴费或申请放弃", call("search_items"),
+            call("create_item", item={"title": "医保缴费", "kind": "task", "notes": "保留回执"}),
+            call("create_item", item={"title": "放弃参保申请", "kind": "task"}), {"content": "请确认。"})["drafts"]
+        saved = self.approve(proposals[0]["id"])[0]["item"]
+        change = self.send("我已完成缴费", call("search_items", id=saved["id"]),
+            call("update_item", id=saved["id"], patch={"completed": True}), {"content": "请确认。"})["drafts"][0]
+        self.assertIs(change["completion_change"], True)
+        self.assertEqual(self.client.get("/api/items").json, [saved])
+        done = self.approve(change["id"])[0]["item"]
+        self.assertEqual(done, {**saved, "completed": True, "version": saved["version"] + 1})
+        self.assertEqual(self.approve(change["id"])[0]["item"], done)
+        self.assertIsNone(self.client.get(self.session).json[1]["drafts"][1]["result"])
+        self.assertEqual(self.client.get("/api/items").json, [done])
+        reopen = self.send("恢复待办", call("search_items", id=done["id"]),
+            call("update_item", id=done["id"], patch={"completed": False}), {"content": "请确认。"})["drafts"][0]
+        self.client.patch(f"/api/items/{done['id']}", json={"version": done["version"], "item": {"notes": "已归档"}})
+        self.approve(reopen["id"], expected=400)
+        self.assertTrue(self.client.get("/api/items").json[0]["completed"])
+
+    def test_history_migration_names_order_and_deletion(self):
+        from contextlib import closing
+        old = self.send("旧会话的第一句话。下一句", {"content": "收到"})
+        self.assertEqual(old["drafts"], [])
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("DROP TABLE sessions")
+        self.client = create_app(self.database, self.complete).test_client()
+        first = self.client.get("/api/sessions").json[0]
+        self.assertEqual(first["title"], "旧会话的第一句话")
+        first_path = self.session
+        self.session = f"/api/sessions/{uuid4()}"
+        self.path = self.session + "/messages"
+        draft = self.send("通知", call("search_items"),
+                          call("create_item", item={"kind": "task", "title": "交材料"}), {"content": "请确认"})["drafts"][0]
+        self.approve(draft["id"])
+        self.assertEqual([s["title"] for s in self.client.get("/api/sessions").json], ["交材料", first["title"]])
+        self.assertEqual(self.client.patch(self.session, json={"title": "  "}).status_code, 400)
+        self.client.patch(first_path, json={"title": "个人备忘"})
+        self.assertEqual(self.client.delete(self.session).status_code, 204)
+        self.client = create_app(self.database, self.complete).test_client()
+        self.assertEqual(self.client.get("/api/sessions").json, [{**first, "title": "个人备忘"}])
+        self.assertEqual(self.client.get(self.session).status_code, 410)
+        self.send("旧窗口发送", expected=410)
+        self.assertEqual(len(self.client.get("/api/items").json), 1)
+
+    def test_delete_history_while_model_is_replying(self):
+        self.send("开始", {"content": "收到"})
+        def delete_then_reply(_):
+            self.assertEqual(self.client.delete(self.session).status_code, 204)
+            return {"content": "迟到的回复"}
+        client = create_app(self.database, delete_then_reply).test_client()
+        result = client.post(self.path, json={"message": "继续", "request_id": str(uuid4())})
+        self.assertEqual(result.status_code, 410)
+        self.assertEqual(client.get("/api/sessions").json, [])
+
     def test_write_rolls_back_when_model_fails_then_retries_and_deduplicates(self):
         message = "记录待办：交报告。"
         task = {"title": "交报告", "kind": "task"}

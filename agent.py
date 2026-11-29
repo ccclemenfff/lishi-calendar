@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 from calendar_store import FIELDS, all_tags, conflicts, history, matching_item, prepare_item, search
 from notice_drafts import MAX_DRAFTS, get_drafts, recent_approvals, save_drafts
+from session_history import auto_title, check_session
 
 SKILL = (Path(__file__).parent / "skills/notice-intake/SKILL.md").read_text(encoding="utf-8")
 SHANGHAI = timezone(timedelta(hours=8))
@@ -30,15 +31,16 @@ fields = {k: TEXT for k in FIELDS}
 fields["kind"] = {"type":"string","enum":["event","task"]}
 fields["tag_ids"] = {"type":"array", "items":{"type":"integer"},
                      "description":"从当前日历标签目录选择贴合事项的标签 ID。修改时仅在用户要求改变标签时传入完整新列表。"}
+edit_fields = {**fields, "completed": {"type": "boolean", "description": "用户已办理、已缴费等用 true，恢复待办用 false。"}}
 TOOLS = [
     tool("search_items","查询已入历的事项，可按 ID、标题/地点/备注关键词或日期区间查询，分页每页 30 条。返回零条表示没有匹配的已入历事项。",
          obj({"id":{"type":"integer"},"query":TEXT,"since":TEXT,"until":TEXT,"offset":{"type":"integer"}})),
     tool("create_item","整理新增事项草稿，等待用户勾选确认。source_url 是读到事项的网页，source_text 是用户贴出的原文，item.link 是办理入口。due 是截止，start/end 是活动，planned_start/planned_end 是任务计划。",
          obj({"item":obj(fields,("title","kind")),"source_text":TEXT,"source_url":TEXT,"evidence":TEXT},("item",))),
     tool("update_item","按本轮查询返回的 ID 整理修改草稿。patch 只包含用户要改的字段，等待确认后才生效。",
-         obj({"id":{"type":"integer"},"patch":obj(fields)},("id","patch"))),
+         obj({"id":{"type":"integer"},"patch":obj(edit_fields)},("id","patch"))),
     tool("revise_draft","更正本会话尚未确认的提案。使用待确认草稿编号和变更字段，保留其来源。",
-         obj({"draft_id":{"type":"integer"},"patch":obj(fields)},("draft_id","patch")))
+         obj({"draft_id":{"type":"integer"},"patch":obj(edit_fields)},("draft_id","patch")))
 ]
 
 class ModelError(Exception):
@@ -177,6 +179,7 @@ def dispatch(db, session, name, args, seen, queried, user_messages, drafts):
     if not queried:
         raise ValueError("请先调用 search_items 查询已有记录")
     replaces_id = None
+    completion_change = None
     if name == "create_item":
         source, source_url = source_for_draft(args, user_messages)
         item = prepare_item(db, args["item"])
@@ -189,6 +192,7 @@ def dispatch(db, session, name, args, seen, queried, user_messages, drafts):
             raise ValueError("请在本轮查询中定位要修改的 ID")
         version, source, source_url = seen[item_id], "", ""
         item = prepare_item(db, args["patch"], item_id, version)
+        completion_change = args["patch"].get("completed")
     elif name == "revise_draft":
         replaces_id = args.get("draft_id")
         if type(replaces_id) is not int or not 0 < replaces_id < 2**63:
@@ -203,6 +207,8 @@ def dispatch(db, session, name, args, seen, queried, user_messages, drafts):
         item_id, version = row["target_id"], row["target_version"]
         source, source_url = row["source"], row["source_url"]
         item = prepare_item(db, {**json.loads(row["item"]), **patch}, item_id, version)
+        if item_id is not None:
+            completion_change = patch.get("completed", row["completion_change"])
     else:
         raise ValueError("未知工具")
     duplicate = matching_item(db, item, item_id)
@@ -213,7 +219,8 @@ def dispatch(db, session, name, args, seen, queried, user_messages, drafts):
             raise ValueError(f"已存在同名同时间的事项 #{duplicate['id']}")
         return {"action": "existing", "item": dict(duplicate), "conflicts": []}
     draft = {"item": item, "source": source, "source_url": source_url,
-             "target_id": item_id, "target_version": version, "replaces_id": replaces_id}
+             "target_id": item_id, "target_version": version, "replaces_id": replaces_id,
+             "completion_change": completion_change}
     if draft not in drafts:
         if len(drafts) >= MAX_DRAFTS:
             raise ValueError(f"每轮最多整理 {MAX_DRAFTS} 条草稿")
@@ -239,6 +246,7 @@ def last_turn(db, session):
     return db.execute("SELECT MAX(seq) FROM turns WHERE session=?", (session,)).fetchone()[0]
 
 def run_turn(db, session, request_id, message, model_call=complete, page_reader=fetch_page):
+    check_session(db, session)
     previous = saved_response(db, session, request_id, message)
     if previous is not None:
         return previous
@@ -329,6 +337,7 @@ def finish_turn(db, session, request_id, revision, turn, trace, drafts, answer):
     # Take the write lock only after the external calls. Parallel tabs can retry
     # the same request, or send a different message based on an outdated history.
     db.execute("BEGIN IMMEDIATE")
+    check_session(db, session)
     previous = saved_response(db, session, request_id, turn[0]["content"])
     if previous is not None:
         return previous
@@ -343,8 +352,13 @@ def finish_turn(db, session, request_id, revision, turn, trace, drafts, answer):
         if failed_pages:
             notes.append("这些链接未读到正文，可粘贴通知原文补充：\n" + "\n".join(failed_pages))
         receipt = f"待确认草稿 {len(drafts)} 项，请勾选后确认。"
+        if len(drafts) == 1 and drafts[0]["completion_change"] is not None:
+            state = "标为已完成" if drafts[0]["completion_change"] else "恢复为待办"
+            receipt = f"已找到「{drafts[0]['item']['title']}」。确认后会{state}。"
         answer = "\n".join(dict.fromkeys([receipt, *notes, *questions]))
     turn.append({"role": "assistant", "content": answer})
+    db.execute("INSERT OR IGNORE INTO sessions(id,title) VALUES (?,?)",
+               (session, auto_title(turn[0]["content"], drafts[0]["item"]["title"] if drafts else "")))
     db.execute("INSERT INTO turns(session,request_id,messages,trace) VALUES(?,?,?,?)",
                (session, request_id, json.dumps(turn, ensure_ascii=False), json.dumps(trace, ensure_ascii=False)))
     save_drafts(db, session, request_id, drafts)

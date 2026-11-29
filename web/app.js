@@ -684,22 +684,26 @@ async function refreshTags() {
 }
 function draftCards(drafts) {
   const group = el("section", undefined, "drafts");
+  const direct = drafts.length === 1 && drafts[0].completion_change != null;
   const choices = [];
   for (const draft of drafts) {
     const card = el("div", undefined, "draft-card");
     const item = draft.item;
     const selectable = !draft.result && !draft.superseded;
-    const heading = el(selectable ? "label" : "div", undefined, "draft-heading");
+    const heading = el(selectable && !direct ? "label" : "div", undefined, "draft-heading");
     if (selectable) {
       const choice = el("input");
       choice.type = "checkbox";
-      heading.append(choice);
+      if (direct) choice.checked = true;
+      else heading.append(choice);
       choices.push({choice, draft});
     }
     heading.append(el("strong", item.title));
     card.append(heading);
-    const caption = draft.superseded ? "已由新版草稿替代" : draft.result ? {created:"已添加", updated:"已修改", existing:"日历中已有"}[draft.result.action] :
-      (draft.target_id ? "待确认修改 #" + draft.target_id : (item.kind === "event" ? "活动" : "待办"));
+    const completionCaption = draft.completion_change == null ? "" : (draft.result ?
+      (draft.completion_change ? "已标记完成" : "已恢复待办") : (draft.completion_change ? "待标记完成" : "待恢复为待办"));
+    const caption = draft.superseded ? "已由新版草稿替代" : completionCaption || (draft.result ? {created:"已添加", updated:"已修改", existing:"日历中已有"}[draft.result.action] :
+      (draft.target_id ? "待确认修改 #" + draft.target_id : (item.kind === "event" ? "活动" : "待办")));
     const times = Object.entries(timeLabels).filter(([key]) => item[key]).map(([key, label]) => label + " " + item[key].replace("T", " "));
     card.append(el("p", [caption, ...times, item.location].filter(Boolean).join(" · "), "draft-caption"));
     appendTags(card, item);
@@ -723,8 +727,9 @@ function draftCards(drafts) {
   }
   if (!choices.length) return group;
   const includesEdits = choices.some(({draft}) => draft.target_id);
-  const confirm = el("button", includesEdits ? "确认选中" : "添加选中事项", "paper-control dark draft-confirm");
-  confirm.disabled = true;
+  const label = direct ? (drafts[0].completion_change ? "确认完成" : "确认恢复待办") : (includesEdits ? "确认选中" : "添加选中事项");
+  const confirm = el("button", label, "paper-control dark draft-confirm");
+  confirm.disabled = !direct;
   for (const {choice} of choices) choice.onchange = () => confirm.disabled = !choices.some(entry => entry.choice.checked);
   confirm.onclick = async () => {
     if (busy || approving) return notify("请等当前操作完成后再确认。");

@@ -13,6 +13,7 @@ from calendar_store import all_items, all_tags, connect, delete_item, history, i
 from icalendar_export import build_calendar
 from notice_drafts import approve_drafts, get_drafts
 from model_settings import register_model_settings
+from session_history import DeletedSession, check_session, delete_session, list_sessions, rename_session
 
 ROOT = Path(__file__).resolve().parent
 
@@ -90,10 +91,31 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
             delete_item(db, item_id, data.get("version"))
         return "", 204
 
+    @app.get("/api/sessions")
+    def sessions():
+        with closing(connect(path)) as db:
+            return jsonify(list_sessions(db))
+
+    @app.patch("/api/sessions/<session>")
+    @app.delete("/api/sessions/<session>")
+    def manage_session(session):
+        session = valid_id(session)
+        with closing(connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if request.method == "DELETE":
+                delete_session(db, session)
+                return "", 204
+            data = request.get_json()
+            if not isinstance(data, dict):
+                abort(400)
+            return jsonify(rename_session(db, session, data.get("title")))
+
     @app.get("/api/sessions/<session>")
     def get_history(session):
         with closing(connect(path)) as db:
             session = valid_id(session)
+            db.execute("BEGIN")
+            check_session(db, session)
             rows = history(db, session)[1]
             groups = {}
             for draft in get_drafts(db, session):
@@ -131,6 +153,10 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
                 read = partial(fetch_page, config=selected.connection)
         with closing(connect(path)) as db, db:
             return jsonify(run_turn(db, session, request_id, message.strip(), call, read))
+
+    @app.errorhandler(DeletedSession)
+    def deleted_session(err):
+        return jsonify(error=str(err)), 410
 
     @app.errorhandler(ValueError)
     def bad_input(err):

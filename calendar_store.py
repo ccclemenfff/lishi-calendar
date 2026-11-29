@@ -8,6 +8,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
+from session_history import recover_sessions
+
 FIELDS = ("title", "kind", "due", "start", "end", "planned_start", "planned_end",
           "location", "link", "notes")
 ITEM_FIELDS = (*FIELDS, "completed", "tag_ids")
@@ -29,6 +31,9 @@ CREATE TABLE IF NOT EXISTS tags (
 CREATE TABLE IF NOT EXISTS turns (
  seq INTEGER PRIMARY KEY, session TEXT NOT NULL, request_id TEXT NOT NULL,
  messages TEXT NOT NULL, trace TEXT NOT NULL, UNIQUE(session, request_id)
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS calendar_settings (
  id INTEGER PRIMARY KEY CHECK (id = 1), export_uid TEXT NOT NULL
@@ -64,6 +69,9 @@ def initialize(path):
             db.execute("ALTER TABLE drafts ADD COLUMN replaces_id INTEGER")
         if "superseded" not in draft_columns:
             db.execute("ALTER TABLE drafts ADD COLUMN superseded INTEGER NOT NULL DEFAULT 0")
+        if "completion_change" not in draft_columns:
+            db.execute("ALTER TABLE drafts ADD COLUMN completion_change INTEGER")
+        recover_sessions(db)
         db.execute("INSERT OR IGNORE INTO calendar_settings VALUES (1, ?)", (uuid4().hex,))
         db.executemany("INSERT OR IGNORE INTO tags(id,name,name_key,color) VALUES (?,?,?,?)",
                        [(id, name, name.casefold(), color) for id, name, color in DEFAULT_TAGS])

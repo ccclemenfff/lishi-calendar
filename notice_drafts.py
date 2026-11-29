@@ -13,10 +13,11 @@ def save_drafts(db, session, request_id, drafts):
                                     AND result IS NULL AND superseded=0""", (draft["replaces_id"], session))
             if changed.rowcount != 1:
                 raise ValueError("原草稿已确认或已修订，请核对最新会话后重试")
-    db.executemany("""INSERT INTO drafts(session, request_id, item, source, source_url, target_id, target_version, replaces_id)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+    db.executemany("""INSERT INTO drafts(session, request_id, item, source, source_url, target_id, target_version, replaces_id, completion_change)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                    [(session, request_id, json.dumps(draft["item"], ensure_ascii=False), draft["source"],
-                     draft["source_url"], draft["target_id"], draft["target_version"], draft.get("replaces_id")) for draft in drafts])
+                     draft["source_url"], draft["target_id"], draft["target_version"], draft.get("replaces_id"),
+                     draft.get("completion_change")) for draft in drafts])
 
 
 def get_drafts(db, session, request_id=None):
@@ -30,6 +31,7 @@ def get_drafts(db, session, request_id=None):
         approved = json.loads(row["result"]) if row["result"] else None
         result.append({"id": row["id"], "request_id": row["request_id"], "item": json.loads(row["item"]),
                        "target_id": row["target_id"], "source_url": row["source_url"],
+                       "completion_change": None if row["completion_change"] is None else bool(row["completion_change"]),
                        "superseded": bool(row["superseded"]), "replaces_id": row["replaces_id"],
                        "result": {"action": approved["action"], "item_id": approved["item"]["id"]} if approved else None})
     return result
