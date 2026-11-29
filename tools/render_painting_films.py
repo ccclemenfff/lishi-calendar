@@ -351,21 +351,26 @@ def medusa(p):
         reach *= 1 - ease(155, 218, c * a - s * d)
         rear = ((c * a - s * d + 395) / 78) ** 2 + ((s * a + c * d - 9) / 143) ** 2
         reach *= ease(1, 2, rear)
-        lag = ease(22, 560, d)
-        phase = t - 0.31 * lag
-        squeeze = ease(0.035, 0.33, phase) * (1 - ease(0.34, 0.81, phase))
-        glide = 0.70 * ease(0.08, 0.51, phase) + 0.30 * ease(0.31, 0.94, phase)
-        bell = np.exp(-(((d - 2) / 100) ** 2))
+        # The pressure stroke starts at the bell. Farther down each ribbon,
+        # drag delays the stroke and damps forward travel, extending the trailing ends.
+        length = ease(20, 440, d)
+        lag = length * (0.39 + 0.055 * np.sin(a / 45))
+        phase = t - lag
+        squeeze = ease(0.015, 0.31, phase) * (1 - ease(0.34, 0.83, phase))
+        glide = 0.78 * ease(0.08, 0.53, phase) + 0.22 * ease(0.38, 0.97, phase)
+        bell = np.exp(-(((d - 2) / 88) ** 2))
         crown = np.exp(-((a / 94) ** 2))
-        fold = -0.235 * a * squeeze * bell
-        arch = (0.35 * d - 7 * crown) * squeeze * bell
-        drag = ease(30, 270, d)
-        sway = drag * (
-            -24 * ease(0.11, 0.44, phase)
-            + 43 * ease(0.36, 0.79, phase)
-            - 15 * ease(0.72, 1.03, phase)
+        fold = -0.22 * a * squeeze * bell
+        arch = (0.29 * d - 7 * crown) * squeeze * bell
+        # A single sideways bend travels from the short fringe into the silk.
+        # Peak extension precedes recovery; tips are still drifting as the bell opens.
+        drag = ease(18, 245, d)
+        bow = (22 + 10 * np.sin(a / 41)) * (
+            -ease(0.06, 0.40, phase) + 1.48 * ease(0.34, 0.82, phase)
         )
-        return reach * (fold + sway), reach * (arch - 55 * glide * (1 - 0.26 * lag))
+        swing = bow * drag - a * 0.080 * drag * glide
+        forward = 82 * glide * (1 - 0.81 * length)
+        return reach * (fold + swing), reach * (arch - forward)
 
     def frame(t):
         if t == 0:
@@ -847,7 +852,7 @@ def volvelle(p):
 TAKES = {
     1: (winter, (-9, 0, 109, 152), 2.85),
     2: (aerostat, (27, -20, 100, 47), 2.72),
-    3: (medusa, (-18, -18, 87, 138), 2.74),
+    3: (medusa, (-18, -18, 87, 138), 2.88),
     8: (swell, (-19, -40, 116, 134), 2.98),
     9: (iris, (29, 17, 60, 40), 1.92),
     10: (geese, (14, 1, 99, 72), 2.98),
