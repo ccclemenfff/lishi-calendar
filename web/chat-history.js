@@ -8,7 +8,7 @@ function setupChatHistory() {
   function position() {
     if (!popup.matches(":popover-open")) return;
     const rect = trigger.getBoundingClientRect();
-    popup.style.left = Math.max(8, Math.min(rect.right - popup.offsetWidth, innerWidth - popup.offsetWidth - 8)) + "px";
+    popup.style.setProperty("--history-anchor-right", rect.right + "px");
     popup.style.top = Math.max(8, Math.min(rect.bottom + 7, innerHeight - popup.offsetHeight - 8)) + "px";
   }
   async function manage(action) {
