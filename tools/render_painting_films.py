@@ -330,58 +330,136 @@ def aerostat(p):
     return frame
 
 
-def specimen(p):
-    # Register the museum's contact print underneath its three terminal leaflets.
-    print_image = np.asarray(Image.open(ART / "03.webp").convert("RGB"))
-    leaf_mask = np.asarray(Image.open(ART / "03-specimen-mask.webp").convert("L"))
-    h, w = leaf_mask.shape
-    sx = (p.x * w / 100 - 0.5).astype("f4")
-    sy = (p.y * h / 100 - 0.5).astype("f4")
-    mask = cv2.remap(leaf_mask, sx, sy, cv2.INTER_LINEAR)
-    paper = cv2.remap(print_image, sx, sy, cv2.INTER_LINEAR)
-    restore = (
-        cv2.GaussianBlur(cv2.dilate(mask, np.ones((11, 11), np.uint8)), (0, 0), 1.15)
+def tower_bridge(p):
+    # The two Detroit Publishing plates are registered on the fixed stone towers.
+    # Landmarks below are in the raised-span detail, in native scan pixels.
+    def coordinates(points):
+        return (np.asarray(points) / 3 + [184 - 22, 153 - 20]) / [7.57, 5.34]
+
+    def screen(points):
+        return p.pts(coordinates(points)).astype("f4")
+
+    u = ((p.x * 7.57 + 22) - 184) * 3
+    v = ((p.y * 5.34 + 20) - 153) * 3
+    scan = np.asarray(Image.open(ART / "03-raised-span.webp").convert("RGB"))
+
+    def opened_at(x, y):
+        return cv2.remap(
+            scan,
+            x.astype("f4"),
+            y.astype("f4"),
+            cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_REPLICATE,
+        )
+
+    raised = opened_at(u, v)
+    roadway = [
+        (106, 473),
+        (199, 474),
+        (259, 477),
+        (350, 479),
+        (422, 481),
+        (515, 484),
+        (585, 484),
+        (660, 487),
+        (740, 493),
+        (733, 579),
+        (673, 562),
+        (581, 545),
+        (488, 531),
+        (355, 515),
+        (277, 524),
+        (186, 540),
+        (108, 552),
+    ]
+    aperture = (
+        cv2.GaussianBlur(
+            cv2.dilate(p.mask(coordinates(roadway)), np.ones((7, 7), np.uint8)),
+            (0, 0),
+            0.8,
+        )
         / 255
     )
-    back = blend(p.img, paper, restore)
-    # Premultiplied pigment prevents a blue fringe as the serrated edges leave the paper.
-    alpha = mask.astype("f4") / 255
-    pigment = np.maximum(
-        0, p.img.astype("f4") - back.astype("f4") * (1 - alpha[..., None])
+    # The companion print provides the real buildings behind the road. The near
+    # pier hides a small overlap where the two photographs both contain steel.
+    behind = opened_at(np.clip(572 - (u - 572) * 0.65, 210, 572), v + 2)
+    pier = p.sample(p.x, (153 + (603 + 0.18 * (v - 500)) / 3 - 20) / 5.34)
+    behind = blend(behind, pier, ease(586, 610, u))
+    ground = blend(raised, behind, ease(557, 601, u))
+    back = blend(p.img, ground, aperture)
+
+    # Each side exposes a broad deck plane and a narrower outside truss. Their
+    # shared edge follows the same hinge arc; the towers and elevated walkway stay fixed.
+    panels = [
+        # deck far hinge, far tip, near tip, near hinge
+        (
+            [(-34, 467), (310, 476), (353, 481), (59, 476)],
+            [(-63, 478), (158, 152), (245, 132), (-2, 477)],
+            False,
+        ),
+        (
+            [(59, 476), (353, 481), (353, 515), (59, 560)],
+            [(-2, 477), (245, 132), (256, 141), (78, 501)],
+            True,
+        ),
+        (
+            [(606, 473), (315, 477), (353, 481), (744, 498)],
+            [(611, 510), (463, 213), (563, 190), (757, 493)],
+            False,
+        ),
+        (
+            [(744, 498), (353, 481), (353, 515), (742, 578)],
+            [(757, 493), (563, 190), (575, 188), (726, 555)],
+            True,
+        ),
+    ]
+    surfaces = []
+    for closed, opened, side in panels:
+        a, b = screen(closed), screen(opened)
+        mask = np.zeros((p.h, p.w), np.uint8)
+        cv2.fillConvexPoly(mask, b.astype("i4"), 255, cv2.LINE_AA)
+        # In the raised trusses the real sky shows between the lattice bars.
+        density = 1 - ease(150, 201, np.float32(raised[:, :, 0]))
+        alpha = mask / 255 * (density if side else 0.12 + 0.88 * density)
+        surfaces.append((a, b, side, alpha.astype("f4")))
+
+    fixed = np.maximum(
+        (1 - ease(30, 35, u)), (1 - ease(106, 112, u)) * ease(423, 436, v)
     )
-    shadow_color = np.float32([19, 37, 49])
+    fixed = np.maximum(fixed, ease(731, 736, u) * ease(494, 502, v))
 
     def frame(t):
         if t <= 0:
             return p.img
-        pull = ease(0.16, 0.87, t)
-        lift = ease(0, 0.48, t)
-        x_shift = -128 * pull
-        y_shift = 57 * pull
-        # The stalk is picked up first. The tips trail and flex as the specimen tilts.
-        squash = 1 - 0.12 * lift
-        x = (p.x - x_shift - 8) / squash + 8
-        along = np.clip((x - 15) / 85, 0, 1)
-        flight = ease(0.015 + 0.23 * along, 0.38 + 0.22 * along, t)
-        height = (8 + 10 * (1 - along)) * flight
-        arc = 3.1 * np.sin(along * math.pi * 1.9 - 6.2 * t) * flight
-        y = 60 + (p.y - 60 - y_shift + height - arc) / (1 - 0.15 * flight)
-        mx = (x * p.scale[0] + p.origin[0]).astype("f4")
-        my = (y * p.scale[1] + p.origin[1]).astype("f4")
-        a = cv2.remap(alpha, mx, my, cv2.INTER_LINEAR)
-        color = cv2.remap(pigment, mx, my, cv2.INTER_LINEAR)
-        # The raised leaf casts its own displaced shadow, revealing the white print.
-        shade = cv2.remap(
-            alpha,
-            (mx - 3.8 * flight * p.scale[0]).astype("f4"),
-            (my - 6.4 * flight * p.scale[1]).astype("f4"),
-            cv2.INTER_LINEAR,
-        )
-        shade = cv2.GaussianBlur(shade, (0, 0), max(0.7, 0.42 * p.scale[0] * lift))
-        base = blend(back, shadow_color, shade * 0.43 * lift)
-        light = 1 + 0.10 * flight - 0.09 * flight * along
-        out = base * (1 - a[..., None]) + color * light[..., None]
-        return np.uint8(np.clip(out, 0, 255))
+        theta = math.radians(60)
+        drive = ease(0.025, 0.94, t)
+        rise = math.sin(theta * drive) / math.sin(theta)
+        retract = (1 - math.cos(theta * drive)) / (1 - math.cos(theta))
+        # Once the leaves clear the roadway its entire footprint comes from the
+        # opened photograph, including the masonry previously behind the near truss.
+        img = blend(back, raised, aperture * ease(0.74, 1, drive))
+        for a, b, side, alpha in surfaces:
+            dst = a + (b - a) * [retract, rise]
+            dst = dst.astype("f4")
+            # A bridge deck becomes edge-on during the lift. Two finite triangles
+            # keep the reverse projection bounded on both sides of that instant.
+            for ix in ([0, 1, 2], [0, 2, 3]):
+                clipped = np.zeros((p.h, p.w), np.uint8)
+                cv2.fillConvexPoly(clipped, np.int32(dst[ix]), 255, cv2.LINE_AA)
+                warp = cv2.getAffineTransform(b[ix], dst[ix])
+                ink = cv2.warpAffine(raised, warp, (p.w, p.h))
+                visible = cv2.warpAffine(alpha, warp, (p.w, p.h)) * (clipped / 255)
+                img = blend(img, ink, visible)
+            if side:
+                # At low elevation the original horizontal girder is visible first.
+                front = cv2.warpPerspective(
+                    p.img, cv2.getPerspectiveTransform(a, dst), (p.w, p.h)
+                )
+                side_mask = np.zeros((p.h, p.w), np.uint8)
+                cv2.fillConvexPoly(side_mask, np.int32(dst), 255, cv2.LINE_AA)
+                img = blend(img, front, side_mask / 255 * (1 - ease(0.02, 0.49, drive)))
+        img = blend(img, p.img, fixed)
+        return cv2.addWeighted(p.img, 1 - ease(0, 0.11, t), img, ease(0, 0.11, t), 0)
 
     return frame
 
@@ -851,7 +929,7 @@ def volvelle(p):
 TAKES = {
     1: (winter, (-9, 0, 109, 152), 2.85),
     2: (aerostat, (27, -20, 100, 47), 2.72),
-    3: (specimen, (-20, 10, 104, 120), 2.58),
+    3: (tower_bridge, (17, 24, 60, 68), 2.83),
     8: (swell, (-19, -40, 116, 134), 2.98),
     9: (iris, (29, 17, 60, 40), 1.92),
     10: (geese, (14, 1, 99, 72), 2.98),

@@ -1,6 +1,6 @@
 # 画内物件的来源
 
-下列取景保留各幅作品中的物件。二月保留着色铜版的排线，三月用原有叶缘和纹理复原覆盖在蓝晒上的枝梢，十二月的边幅取自同一部星历图。
+下列取景保留各幅作品中的物件。二月保留着色铜版的排线，三月以普鲁士蓝和暖纸色重调两张照相制版印品，十二月的边幅取自同一部星历图。
 
 宽屏和竖屏共用原画坐标。超出旧裁幅时，彩窗、星历图、荷塘等画面优先取回馆藏扫描中的原有边缘。仍需补幅的部分取材于同一作品的纸纹、木刻排线、水彩、水面或桌面笔触。
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 一月 | 广重，[《内川暮雪》](https://www.clevelandart.org/art/1940.987) | 雪中茅屋、归人和远舟，留白雪地可承接诗句 |
 | 二月 | [《Expérience aërostatique faite à Lyon》](https://www.loc.gov/pictures/collection/tisc/item/2002721992/)，1784 年着色版画，美国国会图书馆 | 广场上空的气囊、吊绳与观景吊篮 |
-| 三月 | 安娜·阿特金斯，[《Spiraea aruncus (Tyrol)》](https://www.metmuseum.org/art/collection/search/285421)，大都会艺术博物馆 | 绣线菊的复叶、细柄和它们在感光纸上留下的白影 |
+| 三月 | 伦敦塔桥照相制版印品，美国国会图书馆，[合拢](https://www.loc.gov/pictures/collection/pgz/item/2002696929/)与[开启](https://www.loc.gov/pictures/collection/pgz/item/2002696928/) | 双塔、河岸建筑及两片可升起的桁架桥面 |
 | 四月 | [《Woman Addressing a Peacock》](https://www.clevelandart.org/art/2018.159) | 原画孔雀的羽眼能逐枚数日 |
 | 五月 | [《Lotuses, Insects, and Birds》](https://www.clevelandart.org/art/1985.18)，冷青色阶 | 原有荷叶、花蕾与水鸟，叶脉可留下物候记录 |
 | 六月 | [《Stained Glass Roundel with an Angel Holding a Scroll》](https://www.clevelandart.org/art/1921.105) | 天使手中已写字的长卷，彩窗原有的铅线与透光 |
