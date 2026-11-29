@@ -48,32 +48,6 @@ const paintingMaterials = {
     return glass*(1.-.16*pulse*(1.-sun)) +
       sun*lead*(vec3(.27,.20,.085)+transmission*.32+adjacent*.11);
   `,
-  7: `
-    vec2 wick=vec2(.809,.112);
-    float flame=ease(.10,.39,t);
-    float flicker=.93+.045*sin(t*45.)+.025*sin(t*71.);
-    vec3 oil=pigment(uv);
-    float book=bell(uv,vec2(.485,.457),vec2(.45,.24));
-    float falloff=1./(1.+10.*dot((uv-wick)*aspect,(uv-wick)*aspect));
-    float ridges=luma(pigment(uv+texel*1.8))-luma(pigment(uv-texel*1.8));
-    float gild=ease(.28,.88,luma(oil))*(.75+2.8*max(0.,ridges));
-    float spine=uv.x-(.40+.47*(uv.y-.25));
-    float shade=exp(-abs(spine+.012)*52.)*book;
-    float illumination=(.12+.87*falloff+.52*book*gild)*(1.-.63*shade);
-    oil *= vec3(1.)-flame*vec3(.055,.108,.17);
-    oil += vec3(.48,.236,.060)*illumination*flame*flicker;
-    oil += vec3(.19,.10,.025)*bell(uv,vec2(.74,.80),vec2(.26,.10))*flame;
-    vec2 f=(uv-wick)*aspect;
-    f.x += (.0025*sin(t*39.)+.002*angle)*clamp(-f.y/.041,0.,1.);
-    float height=(.035+.004*sin(t*29.))*flame;
-    float a=clamp(-f.y/max(.0001,height),0.,1.);
-    float width=.0085*pow(max(0.,sin(PI*pow(a,.67))),.78)*flame;
-    float body=(1.-ease(width*.55,width+.0006,abs(f.x)))*step(0.,-f.y)*step(-f.y,height);
-    float halo=exp(-length(f+vec2(0.,.013*flame))*37.);
-    oil+=flame*halo*vec3(.47,.20,.045);
-    return mix(oil,mix(vec3(1.,.57,.13),vec3(1.,.96,.70),1.-a),body*flame);
-  `,
-
 };
 
 function createPigmentSurface(canvas) {

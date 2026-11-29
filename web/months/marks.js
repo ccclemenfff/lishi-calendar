@@ -116,26 +116,35 @@ function createPaintingMarks(canvas) {
     }
     wakes(impact, 63, age, "#c9dfc3");
   }
-  function candle(t, hasSurface) {
-    if (!hasSurface) {
-      const lit = ramp(0.1, 0.39, t);
-      c.save();
-      c.globalAlpha = lit;
-      const glow = c.createRadialGradient(80.9, 11, 0, 80.9, 11, 32);
-      glow.addColorStop(0, "#ffb44b9c");
-      glow.addColorStop(1, "#ffb44b00");
-      c.fillStyle = glow;
-      c.fillRect(0, 0, 100, 100);
-      c.beginPath();
-      c.moveTo(80.9, 11.3);
-      c.bezierCurveTo(79.6, 10.8, 80.7, 9, 80.9 + Math.sin(t * 28) * 0.25, 7.8);
-      c.bezierCurveTo(80.8, 9.7, 82.1, 10.6, 80.9, 11.3);
-      c.fillStyle = "#ffe2a0";
-      c.fill();
-      c.restore();
+  // The flame and warm glaze carry the worn page's ridges and ochre pigment.
+  // Both render paths use the same brushwork, anchored in the visible charred wick.
+  let flame, glaze;
+  function candle(t) {
+    const lit = ramp(.04, .36, t);
+    if (!lit) return;
+    c.save();
+    const breath = Math.sin(t * 9) * .65 + Math.sin(t * 17) * .35;
+    if (glaze.complete && glaze.naturalWidth) {
+      c.globalAlpha = lit * (.96 + .04 * breath);
+      c.drawImage(glaze, 0, 0, 100, 100);
     }
+    if (flame.complete && flame.naturalWidth) {
+      c.globalAlpha = lit;
+      c.translate(80.9, 10.24);
+      c.transform(1, 0, .041 * breath, 1, 0, 0);
+      const height = 4.95 * (.24 + .76 * lit) * (1 + .035 * breath);
+      const width = 1.85 * (.5 + .5 * lit);
+      c.drawImage(flame, -width * .5, -height * .90, width, height);
+    }
+    c.restore();
   }
-  function start(data) {
+  function prepare(data) {
+    if (data.effect === "candlelight" && !flame) {
+      flame = new Image();
+      glaze = new Image();
+      flame.src = "/assets/months/paintings/07-flame.webp";
+      glaze.src = "/assets/months/paintings/07-glaze.webp";
+    }
     contours = (data.object.glints || "").split("M").filter(Boolean)
       .map((run) => run.split(" ").map((pair) => pair.split(",").map(Number)));
   }
@@ -168,9 +177,9 @@ function createPaintingMarks(canvas) {
         glisten(t, "#ffe8a4", 1);
         break;
       case 7:
-        candle(t, hasSurface);
+        candle(t);
         break;
     }
   }
-  return { start, draw };
+  return { prepare, draw };
 }

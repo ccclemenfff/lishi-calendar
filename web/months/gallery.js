@@ -82,7 +82,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
     }
-    if (art.complete && art.naturalWidth) {
+    if (month !== 7 && art.complete && art.naturalWidth) {
       try {
         if (surface === undefined) surface = createPigmentSurface(surfaceCanvas);
         if (surface && loaded !== base) {
@@ -197,6 +197,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       film.src = "/assets/months/films/" + active.film;
       frame.append(film);
     }
+    marks.prepare(active);
     drawObject();
     layout();
     const ready = () => {
@@ -210,7 +211,6 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
   }
   function begin() {
     stroke = { t: 0, tilt: 0 };
-    marks.start(active);
     scene.dataset.stroke = "";
     render();
   }
