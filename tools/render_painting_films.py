@@ -14,6 +14,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from jellyfish import Jellyfish, save_still
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -332,60 +333,7 @@ def aerostat(p):
 
 
 def medusa(p):
-    # Work in square units on the 900 × 540 plate. The bell's transverse folds
-    # run down and right; a positive depth follows the oral arms away from it.
-    angle = math.radians(40)
-    c, s = math.cos(angle), math.sin(angle)
-    # The displacement varies on the scale of the animal, not its fine ink lines.
-    # Invert it on a coarse mesh, then sample the engraved detail at full resolution.
-    nx, ny = (p.w + 7) // 8, (p.h + 7) // 8
-    x = cv2.resize((9 * p.x - 516).astype("f4"), (nx, ny), interpolation=cv2.INTER_AREA)
-    y = cv2.resize(
-        (5.4 * p.y - 168).astype("f4"), (nx, ny), interpolation=cv2.INTER_AREA
-    )
-    across, depth = c * x + s * y, -s * x + c * y
-
-    def displacement(a, d, t):
-        # Keep the two distant specimens still. The long free ends curl sideways
-        # after the oral arms have already followed the stroke.
-        reach = (1 - ease(200, 285, np.abs(a))) * ease(-142, -78, d)
-        reach *= 1 - ease(155, 218, c * a - s * d)
-        rear = ((c * a - s * d + 395) / 78) ** 2 + ((s * a + c * d - 9) / 143) ** 2
-        reach *= ease(1, 2, rear)
-        # The pressure stroke starts at the bell. Farther down each ribbon,
-        # drag delays the stroke and damps forward travel, extending the trailing ends.
-        length = ease(20, 440, d)
-        lag = length * (0.39 + 0.055 * np.sin(a / 45))
-        phase = t - lag
-        squeeze = ease(0.015, 0.31, phase) * (1 - ease(0.34, 0.83, phase))
-        glide = 0.78 * ease(0.08, 0.53, phase) + 0.22 * ease(0.38, 0.97, phase)
-        bell = np.exp(-(((d - 2) / 88) ** 2))
-        crown = np.exp(-((a / 94) ** 2))
-        fold = -0.22 * a * squeeze * bell
-        arch = (0.29 * d - 7 * crown) * squeeze * bell
-        # A single sideways bend travels from the short fringe into the silk.
-        # Peak extension precedes recovery; tips are still drifting as the bell opens.
-        drag = ease(18, 245, d)
-        bow = (22 + 10 * np.sin(a / 41)) * (
-            -ease(0.06, 0.40, phase) + 1.48 * ease(0.34, 0.82, phase)
-        )
-        swing = bow * drag - a * 0.080 * drag * glide
-        forward = 82 * glide * (1 - 0.81 * length)
-        return reach * (fold + swing), reach * (arch - forward)
-
-    def frame(t):
-        if t == 0:
-            return p.img
-        a, d = across, depth
-        for _ in range(4):
-            da, dd = displacement(a, d, t)
-            a, d = across - da, depth - dd
-        da, dd = a - across, d - depth
-        dx = cv2.resize(c * da - s * dd, (p.w, p.h), interpolation=cv2.INTER_CUBIC)
-        dy = cv2.resize(s * da + c * dd, (p.w, p.h), interpolation=cv2.INTER_CUBIC)
-        return p.sample(p.x + dx / 9, p.y + dy / 5.4)
-
-    return frame
+    return Jellyfish(p.still.size, p.offset, (p.w, p.h), p.scene).frame
 
 
 def swell(p):
@@ -819,6 +767,8 @@ TAKES = {
 
 def render(month, scenes, folder):
     action, bounds, seconds = TAKES[month]
+    if month == 3:
+        save_still(scenes[str(month)], ART)
     p = Painting(scenes[str(month)], bounds)
     animate = action(p)
     still = folder / f"still-{month}.png"
