@@ -1,5 +1,6 @@
 from argparse import ArgumentParser
 from contextlib import closing
+from functools import partial
 from getpass import getpass
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ from agent import ModelError, TurnConflict, complete, fetch_page, model_config, 
 from calendar_store import all_items, all_tags, connect, delete_item, history, initialize, save_item, save_tag
 from icalendar_export import build_calendar
 from notice_drafts import approve_drafts, get_drafts
+from model_settings import register_model_settings
 
 ROOT = Path(__file__).resolve().parent
 
@@ -25,6 +27,7 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
     app.config.update(MAX_CONTENT_LENGTH=65536, TRUSTED_HOSTS=["localhost","127.0.0.1","[::1]"])
     path = database or os.environ.get("LISHI_DB") or ROOT / "data/calendar.sqlite3"
     initialize(path)
+    browser_model = register_model_settings(app)
 
     @app.get("/")
     def home():
@@ -36,7 +39,8 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
 
     @app.get("/api/status")
     def status():
-        _, model, key = model_config()
+        selected = browser_model()
+        _, model, key = selected.connection if selected else model_config()
         return jsonify(configured=bool(key), model=model)
 
     @app.get("/api/items")
@@ -117,8 +121,16 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
         if not isinstance(message,str) or not message.strip() or len(message)>12000:
             raise ValueError("请输入 1 至 12000 字的消息")
         session, request_id = valid_id(session), valid_id(data.get("request_id"))
+        selected = browser_model()
+        call, read = model_call, page_reader
+        if selected:
+            # Keep a single connection for this turn and its parallel page reads.
+            if model_call is complete:
+                call = partial(complete, config=selected.connection, workspace=selected.workspace)
+            if page_reader is fetch_page:
+                read = partial(fetch_page, config=selected.connection)
         with closing(connect(path)) as db, db:
-            return jsonify(run_turn(db, session, request_id, message.strip(), model_call, page_reader))
+            return jsonify(run_turn(db, session, request_id, message.strip(), call, read))
 
     @app.errorhandler(ValueError)
     def bad_input(err):

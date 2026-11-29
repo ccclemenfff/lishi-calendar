@@ -652,6 +652,14 @@ for (const [id, delta, icon, label] of [["scene-prev",-1,"back","上一月画作
   const control = iconOnly($(id),icon,label);
   control.onclick = event => shiftCalendar(delta, "month", event.detail > 0);
 }
+document.addEventListener("keydown", event => {
+  if (panel.open || scene.hasAttribute("data-playing") || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.target.closest?.("input,textarea,select,[contenteditable=true],dialog[open]")) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  if (!event.repeat) shiftCalendar(event.key === "ArrowLeft" ? -1 : 1, "month", true);
+});
 $("today").onclick = () => chooseDay(shanghai());
 $("selected-day").onclick = () => selectAgendaDay(selected);
 for (const button of document.querySelectorAll("[data-calendar-mode]")) {
@@ -848,15 +856,17 @@ $("chat-form").onsubmit = async e=>{
     $("model-status").textContent=err.message;
   } finally {setBusy(false);}
 };
+function updateModelStatus(status) {
+  modelStatus = status.configured ? "已配置 · " + status.model : "助手未连接";
+  $("model-status").textContent = modelStatus;
+  $("assistant-setup").hidden = status.configured;
+}
+setupModelSettings(updateModelStatus);
 async function start() {
   renderCalendar();
   renderHistory([]);
   try {
-    const status = api("/api/status").then(status => {
-      modelStatus = status.configured ? "已连接 · " + status.model : "助手未连接";
-      $("model-status").textContent = modelStatus;
-      $("assistant-setup").hidden = status.configured;
-    });
+    const status = api("/api/status").then(updateModelStatus);
     const catalogue = refreshTags().catch(error => notify(error.message));
     await Promise.all([status,refreshItems(),catalogue.then(refreshChat)]);
   } catch(e) {notify(e.message);}

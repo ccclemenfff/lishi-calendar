@@ -55,29 +55,35 @@ def model_config():
     return (os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
             os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), openai_key)
 
-def complete(messages):
-    base, model, key = model_config()
+def complete(messages, *, config=None, workspace=""):
+    base, model, key = config or model_config()
     if not key:
-        raise ModelError("尚未配置模型。请在本机运行 python app.py --deepseek 后输入 API Key。")
+        raise ModelError("请打开通知助手右上角的 API 设置，选择厂商和模型并填写 API Key。")
     payload = {"model": model, "messages": messages, "tools": TOOLS}
     if base in (DEEPSEEK_BASE_URL, DEEPSEEK_BASE_URL + "/v1"):
         payload["thinking"] = {"type": "disabled"}
     try:
-        choice = post_json(base + "/chat/completions", key, payload, timeout=60)["choices"][0]
+        headers = {}
+        if base == "https://api.anthropic.com/v1":
+            payload["max_tokens"] = 4096
+            if workspace:
+                headers["anthropic-workspace-id"] = workspace
+        choice = post_json(base + "/chat/completions", key, payload, timeout=60, headers=headers)["choices"][0]
         if choice.get("finish_reason") in ("length", "content_filter"):
             raise ModelError("模型未完成本轮回复，可缩短输入或新建会话后重试。")
         return choice["message"]
     except (KeyError, IndexError, TypeError, AttributeError) as err:
         raise ModelError("模型服务返回了无法识别的响应。") from err
 
-def post_json(url, key, payload, timeout):
+def post_json(url, key, payload, timeout, headers=None):
     request = Request(url, data=json.dumps(payload, ensure_ascii=False).encode(),
-                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", **(headers or {})})
     try:
         with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as err:
-        explanations = {401: "API Key 无效或已撤销。", 402: "模型账户余额不足。",
+        explanations = {400: "请核对模型 ID 及其工具调用支持。", 401: "API Key 无效或已撤销。",
+                        403: "当前密钥没有访问权限，请核对厂商、账户及区域。", 404: "请核对模型或推理接入点 ID。", 402: "模型账户余额不足。",
                         429: "模型请求太频繁，请稍后重试。"}
         message = explanations.get(err.code, "请检查模型配置或稍后重试。")
         raise ModelError(f"模型服务返回 HTTP {err.code}。{message}") from err
@@ -86,10 +92,10 @@ def post_json(url, key, payload, timeout):
     except ValueError as err:
         raise ModelError("模型服务返回了无法识别的响应。") from err
 
-def fetch_page(url):
-    base, _, key = model_config()
+def fetch_page(url, *, config=None):
+    base, _, key = config or model_config()
     if not key or base not in (DEEPSEEK_BASE_URL, DEEPSEEK_BASE_URL + "/v1"):
-        raise ModelError("读取网页需要配置 DeepSeek API Key。")
+        raise ModelError("当前网页读取使用 DeepSeek。可粘贴通知正文，或在 API 设置中选择 DeepSeek。")
     page = post_json(DEEPSEEK_BASE_URL + "/v1/tools/fetch", key, {"url": url}, timeout=30)
     if not isinstance(page, dict) or not isinstance(page.get("content"), str) or not page["content"].strip():
         raise ModelError("网页未返回正文，可能需要登录或页面未公开。")

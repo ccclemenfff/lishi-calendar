@@ -406,6 +406,15 @@ function createItemEditing() {
     if (!s.inlineEditor) hideField(s);
     if (s.mode === "menu" && !itemMenu.contains(e.target)) dismiss(false);
   },true);
+  document.addEventListener("click", e => {
+    if (current?.mode !== "drawer" || drawer.contains(e.target) || pop.contains(e.target)) return;
+    dismiss(false);
+    if (e.target === panel) {
+      e.preventDefault();
+      e.stopPropagation();
+      $("panel-title").focus({preventScroll:true});
+    }
+  }, true);
   function deferRender() {
     if (!inlineField?.isConnected || inlineField.readOnly || document.activeElement !== inlineField) return false;
     redrawAfterTitle = true;

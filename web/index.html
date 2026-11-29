@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ef"><title>立石 · 日历与通知</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/months/gallery.css"><script src="/assets/months/scenes.js" defer></script><script src="/assets/months/pigment.js" defer></script><script src="/assets/months/marks.js" defer></script><script src="/assets/months/gallery.js" defer></script><link rel="stylesheet" href="/assets/item-editing.css"><script src="/assets/item-controls.js" defer></script><script src="/assets/item-editing.js" defer></script><script src="/assets/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f5ef"><title>立石 · 日历与通知</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/months/gallery.css"><script src="/assets/months/scenes.js" defer></script><script src="/assets/months/pigment.js" defer></script><script src="/assets/months/marks.js" defer></script><script src="/assets/months/gallery.js" defer></script><link rel="stylesheet" href="/assets/item-editing.css"><script src="/assets/item-controls.js" defer></script><script src="/assets/item-editing.js" defer></script><link rel="stylesheet" href="/assets/model-settings.css"><script src="/assets/model-settings.js" defer></script><script src="/assets/app.js" defer></script></head>
 <body>
 <main id="scene" class="scene" aria-label="月度画面">
   <div id="painting-surface">
@@ -9,7 +9,6 @@
       <video id="lift-film" class="lift-film" preload="auto" muted playsinline aria-hidden="true"></video>
       <svg class="scene-objects" viewBox="0 0 1678 937" aria-label="画中可操作的物件">
         <g role="button" tabindex="0" data-open="calendar" aria-label="石碑 · 打开月历" aria-haspopup="dialog">
-          <title>石碑 · 月历</title>
           <path class="object-target" d="M730 35 Q763 28 824 43 L1207 92 Q1230 120 1224 157 L1165 247 L1095 330 L1035 404 L951 511 L867 616 L771 737 L681 858 L631 855 L531 816 L469 791 L475 745 L498 690 L496 640 L506 581 L525 527 L513 496 L486 474 L445 467 L405 479 L386 503 L350 519 L268 525 L224 535 L283 458 L334 404 L402 344 L470 273 L520 223 L576 172 L637 116 Z"/>
           <path class="object-light" d="M644 114 L696 69 L730 35 Q780 34 823 44 L948 58 L982 70 L1007 65 L1081 82 L1149 82 L1209 94 Q1219 119 1224 156 L1179 215 M1149 270 L1115 317 L1061 385 L1011 449 L947 533 L880 618 L807 707 L730 803 L682 856 Q662 867 635 851 L552 825 L475 797 M222 529 L282 455 L326 407 M411 345 L467 282 L518 230 M579 171 L611 142"/>
         </g>
@@ -27,7 +26,7 @@
 <div class="workspace-content">
 <header class="panel-header">
   <nav class="panel-nav" aria-label="切换功能">
-    <button type="button" data-pane="calendar">立石 · 月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
+    <button type="button" data-pane="calendar">月历</button><button type="button" data-pane="agenda">事项</button><button type="button" data-pane="assistant">通知助手</button>
   </nav>
   <button id="close-panel" class="paper-control" type="button">返回画面</button>
 </header>
@@ -53,8 +52,8 @@
 </form>
 <div class="filters"><div class="filter-views" role="group" aria-label="筛选事项"><button data-view="day" aria-pressed="true">当天</button><button data-view="all" aria-pressed="false">全部</button><button data-view="undated" aria-pressed="false">无日期</button></div><div class="agenda-tools"><input id="filter" type="search" aria-label="搜索事项或标签" placeholder="搜索事项或标签"></div></div><div id="items"></div>
 <details id="completed-items" hidden><summary id="completed-label"></summary><div id="completed-list"></div></details></section>
-<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="page-head"><div><p id="model-status" class="page-meta" role="status"></p><h2 id="assistant-heading" class="page-title">通知助手</h2></div><button id="new-chat" class="paper-control" title="开启一段新对话">新对话</button></header>
-<details id="assistant-setup" hidden><summary>如何连接</summary><p>在项目目录运行 <code>python app.py --deepseek</code>，按提示输入密钥后刷新网页。</p></details>
+<section id="assistant" class="chat" aria-labelledby="assistant-heading" hidden><header class="page-head"><div><p id="model-status" class="page-meta" role="status"></p><h2 id="assistant-heading" class="page-title">通知助手</h2></div><div class="assistant-actions"><button id="model-settings-open" class="paper-control" type="button" aria-label="配置模型 API" title="配置模型 API" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h5m5 0h6M4 17h10m5 0h1"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg></button><button id="new-chat" class="paper-control" title="开启一段新对话">新对话</button></div></header>
+<details id="assistant-setup" hidden><summary>如何连接</summary><p>点右上角的「配置模型 API」，选择厂商和模型，粘贴密钥后即可发送消息。</p></details>
 <div id="messages" role="log" aria-live="polite"></div>
 <form id="chat-form"><textarea id="message" aria-label="给通知助手发消息" placeholder="粘贴通知、链接，或补充上一条事项" rows="3" maxlength="12000"></textarea><div class="send-row"><small>Ctrl / ⌘ + Enter 发送</small><button id="send" class="paper-control dark">发送</button></div></form></section>
 </div>
@@ -68,4 +67,17 @@
 <div id="panel-notice" class="toast" role="status" hidden></div>
 </dialog>
 <div id="notice" class="toast" role="status" hidden></div>
+<dialog id="model-settings" aria-labelledby="model-settings-title">
+<form id="model-settings-form">
+  <header><h2 id="model-settings-title">配置模型 API</h2><button type="button" id="model-settings-close" aria-label="关闭 API 设置">×</button></header>
+  <label>提供厂商<select id="api-provider" required></select></label>
+  <div class="model-choice"><label>模型<select id="api-model" required></select></label><button type="button" id="api-model-list">读取模型列表</button></div>
+  <label id="api-custom-row" hidden>模型或接入点 ID<input id="api-custom" maxlength="200" spellcheck="false" autocomplete="off" placeholder="填入厂商控制台中的 ID"></label>
+  <label>API Key<input id="api-key" type="password" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="粘贴所选厂商的 API Key"></label>
+  <label id="api-workspace-row" hidden>Claude 工作区 ID（可选）<input id="api-workspace" maxlength="200" autocomplete="off" placeholder="仅未绑定工作区的密钥需要填写"></label>
+  <p class="model-help">密钥仅保存在本机服务内存中，刷新页面仍可用，重启服务后清除。</p>
+  <p id="model-settings-error" role="alert" hidden></p>
+  <footer><button id="model-settings-reset" type="button" hidden>清除配置</button><button id="model-settings-save" type="submit" class="dark">保存配置</button></footer>
+</form>
+</dialog>
 </body></html>

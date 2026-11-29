@@ -1,0 +1,24 @@
+.assistant-actions { display: flex; flex: none; align-items: center; gap: .4rem; }
+#model-settings-open { display: inline-grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: .34rem; }
+#model-settings-open svg { width: 1.12rem; height: 1.12rem; }
+#model-settings {
+  width: min(26rem, calc(100vw - 2rem)); max-height: 90dvh; padding: 0;
+  border: 1px solid var(--line); border-radius: .6rem; color: var(--ink);
+  background: var(--surface); box-shadow: 0 1rem 4rem #30271e33;
+}
+#model-settings::backdrop { background: #24201960; }
+#model-settings-form { display: grid; gap: .85rem; padding: clamp(1rem, 4vw, 1.65rem); }
+#model-settings-form header, #model-settings-form footer { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+#model-settings-close { border: 0; font: 1.4rem/1 system-ui; }
+#model-settings-form label { display: grid; gap: .28rem; font-size: .86rem; color: var(--muted); }
+#model-settings-form :is(select,input) {
+  width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 4px;
+  padding: .52rem .6rem; color: var(--ink); background: var(--paper); font-size: 1rem;
+}
+.model-choice { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; align-items: end; }
+#api-model-list { padding: .53rem .55rem; font-size: .85rem; }
+.model-help, #model-settings-error { font-size: .82rem; line-height: 1.5; color: var(--muted); }
+#model-settings-error { color: var(--rust); }
+#model-settings-form footer { border-top: 1px solid var(--line); padding-top: .8rem; }
+#model-settings-save { margin-left: auto; }
+
