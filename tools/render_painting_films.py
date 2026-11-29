@@ -43,6 +43,16 @@ class Painting:
         self.scene = scene
         reg = scene["surround"]
         im = Image.open(ART / reg["file"]).convert("RGB")
+        if "filmPlate" in scene:
+            # Encode the flying ink at full detail; the stationary paper in
+            # portrait framing can still extend well above and below this take.
+            crop = scene["filmPlate"]
+            x = (crop["left"] - reg["left"]) * im.width / reg["width"]
+            y = (crop["top"] - reg["top"]) * im.height / reg["height"]
+            w = crop["width"] * im.width / reg["width"]
+            h = crop["height"] * im.height / reg["height"]
+            im = im.crop((x, y, x + w, y + h))
+            reg = crop
         im.thumbnail((2560, 1920), Image.Resampling.LANCZOS)
         w, h = im.size
         self.still = im.resize((w // 2 * 2, h // 2 * 2), Image.Resampling.LANCZOS)
@@ -666,33 +676,107 @@ def geese(p):
         ox, oy = (np.array([x, y]) * p.scale + p.origin) - [l, top]
         stamps.append((patch, ox, oy))
 
+    # Birds sharing a bank take slightly different approaches. A leader turns
+    # first; individuals behind it can coast or add a pair of powered strokes.
+    rng = np.random.default_rng(318)
+    journeys = []
+    for i, (x, y, rx, ry) in enumerate(birds):
+        near = i >= 14
+        front = near and (i % 3 != 0 or y > 55)
+        bank_x, bank_y = (front_x, front_y) if front else (trees_x, trees_y)
+        if near:
+            end_x = np.clip(x + rng.uniform(7, 22), 76 if front else 65, 91.5)
+            rise = rng.uniform(3.5, 10.5)
+            cross = rng.uniform(-6.8, 3.4)
+        else:
+            end_x = 64 + i * 0.96 + rng.uniform(-1.5, 1.5)
+            rise = 6.7 if i < 6 else 3.0
+            cross = 5.4 if i < 6 else -3.0
+        end_y = np.interp(end_x, bank_x, bank_y) + 5.0
+        dx, dy = end_x - x, end_y - y
+        start = np.array([x, y])
+        end = np.array([end_x, end_y])
+        first = start + [dx * 0.34 + cross, dy * 0.12 - rise]
+        final = end - [dx * 0.31 - cross * 0.60, dy * 0.46 + rng.uniform(1.2, 4.0)]
+        delay = rng.uniform(0.006, 0.10) + (0.055 * (1 - i / 13) if not near else 0)
+        land = rng.uniform(0.66, 0.94) if near else rng.uniform(0.88, 0.99)
+        beat = rng.uniform(2.05, 3.55)
+        coast = rng.uniform(0.31, 0.59)
+        phase = rng.uniform(0, math.tau)
+        farwing = rng.choice([-1, 1]) * rng.uniform(0.19, 0.44)
+        # Find the shoulder in the darkest central brush marks; the head and
+        # breast then retain their drawn shape as the wings flex on either side.
+        patch, ox, oy = stamps[i]
+        py, px = np.indices(patch.shape[:2])
+        weight = patch.mean(axis=2) ** 2 * np.exp(
+            -(((px - ox) / max(1, ox * 0.28)) ** 2)
+            - ((py - oy) / max(1, oy * 0.5)) ** 2
+        )
+        mass = max(weight.sum(), 1.0)
+        hinge = np.array(
+            [(px * weight).sum() / mass - ox, (py * weight).sum() / mass - oy]
+        )
+        journeys.append(
+            (
+                (start, first, final, end),
+                (bank_x, bank_y),
+                (delay, land),
+                (beat, coast, phase, farwing),
+                hinge,
+            )
+        )
+
     def frame(t):
         if t <= 0:
             return p.img
         out = bare.copy()
-        for i, ((x, y, rx, ry), (patch, ox, oy)) in enumerate(zip(birds, stamps)):
+        for i, ((x, y, rx, ry), (patch, ox, oy), journey) in enumerate(
+            zip(birds, stamps, journeys)
+        ):
+            curve, (bank_x, bank_y), (delay, land), rhythm, hinge = journey
+            begin, first, final, end = curve
+            beat, coast, phase, farwing = rhythm
+            if t >= land:
+                continue
             near = i >= 14
-            # Distant birds stay roughly in formation. The lower group fans out
-            # between two wooded banks and banks a little before descending.
-            front = near and (i % 3 != 0 or y > 55)
-            bank_x, bank_y = (front_x, front_y) if front else (trees_x, trees_y)
-            if near:
-                end_x = min(91.4, max(76 if front else 65, x + 9 + (i % 5) * 1.4))
-            else:
-                end_x = 64.0 + i * 0.97
-            end_y = np.interp(end_x, bank_x, bank_y) + 5
-            delay = 0.014 + 0.071 * ((i * 7) % 11) / 10
-            land = 0.80 + (i % 7) * 0.023 if near else 0.92 + (i % 4) * 0.023
             u = float(np.clip((t - delay) / (land - delay), 0, 1))
-            run = 0.22 * u + 0.78 * ease(0, 1, u)
-            arc = np.sin(np.pi * run)
-            x1 = x + (end_x - x) * run + (0.65 + (i % 3) * 0.32) * arc
-            y1 = y + (end_y - y) * ease(0.035, 1, run) - (2.4 if near else 3.9) * arc
-            flap = np.sin(u * math.tau * (3.45 + 0.27 * (i % 4)) + i * 1.7)
-            start = ease(0, 0.13, u)
-            glide = 1 - 0.79 * ease(0.61, 0.92, u)
-            scale = 1 + 0.10 * arc - (0.28 if near else 0.17) * run
-            tilt = (0.12 + (i % 4) * 0.016) * arc
+            run = 0.42 * u + 0.58 * ease(0, 1, u)
+            left = 1 - run
+            position = (
+                left**3 * begin
+                + 3 * left**2 * run * first
+                + 3 * left * run**2 * final
+                + run**3 * end
+            )
+            heading = (
+                left**2 * (first - begin)
+                + 2 * left * run * (final - first)
+                + run**2 * (end - final)
+            )
+            launch = ease(0, 0.12, u)
+            bank = math.sin(math.pi * run) * (
+                float(first[0] - begin[0]) * 0.035 + 0.48 * math.sin(phase)
+            )
+            tilt = launch * np.clip(
+                0.46 * math.atan2(heading[1] * 0.60, max(3, heading[0])) + bank * 0.17,
+                -0.35,
+                0.42,
+            )
+            # Unequal downstroke/recovery; the primaries lag behind the elbow.
+            # A bird may hold its wings out through a bank before the next beat.
+            glide = ease(coast - 0.13, coast, u) * (
+                1 - ease(coast + 0.10, coast + 0.26, u)
+            )
+            power = launch * (1 - 0.94 * glide) * (1 - 0.62 * ease(0.72, 0.98, u))
+            clock = (
+                math.tau * (beat * (u + 0.09 * math.sin(2.6 * u)) + 0.09 * u * u)
+                + phase
+            )
+            stroke = math.sin(clock + 0.24 * math.sin(clock))
+            wrist = math.sin(clock - 0.73 + 0.21 * math.sin(clock - 0.73))
+            x1, y1 = position
+            y1 += power * (0.28 if near else 0.13) * math.sin(clock - 0.86)
+            scale = 1 + 0.065 * math.sin(math.pi * run) - (0.34 if near else 0.21) * run
             stamp_x, stamp_y = np.array([x1, y1]) * p.scale + p.origin
             pad = int(np.ceil(max(patch.shape[:2]) * 0.91)) + 2
             l = max(0, int(stamp_x) - pad)
@@ -706,20 +790,29 @@ def geese(p):
             dy = (yy - stamp_y) / scale
             sx = dx * math.cos(tilt) + dy * math.sin(tilt)
             sy = -dx * math.sin(tilt) + dy * math.cos(tilt)
-            wings = ease(0.13, 0.9, np.abs(sx) / max(ox, 1))
-            sy -= (
-                flap
-                * start
-                * glide
-                * wings
-                * (2.4 + (0.85 if near else 0))
-                * p.scale[1]
-                / 6.29
+            arm = sx - hinge[0]
+            sign = np.sign(arm)
+            far = 1 + sign * farwing
+            # Roll exposes one wing face and foreshortens the other. On the
+            # recovery stroke the wrist draws the long outer primaries in.
+            span = max(2.0, rx * p.scale[0] * 0.94)
+            shoulder = 0.12 * span
+            projection = np.clip(
+                1 - 0.27 * power * max(0.0, -stroke) - 0.18 * sign * bank * launch,
+                0.50,
+                1.16,
             )
+            length = np.maximum(0.0, np.abs(arm) - shoulder) / projection
+            sx = hinge[0] + sign * (np.minimum(np.abs(arm), shoulder) + length)
+            elbow = np.minimum(length, 0.43 * span)
+            fingers = np.maximum(0.0, length - 0.43 * span)
+            lift = power * far * (0.67 * elbow * stroke + 0.94 * fingers * wrist)
+            tip = length / span
+            sy -= lift + bank * launch * sign * span * 0.27 * tip
             ink = cv2.remap(
                 patch, (ox + sx).astype("f4"), (oy + sy).astype("f4"), cv2.INTER_LINEAR
             )
-            opacity = 1 + 0.25 * start
+            opacity = 1 + 0.18 * launch
             paper_y = (yy - p.origin[1]) / p.scale[1]
             horizon = np.interp((xx - p.origin[0]) / p.scale[0], bank_x, bank_y)
             # Individual wing tips pass below the local tree line before the body.

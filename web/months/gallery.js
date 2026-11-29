@@ -138,17 +138,37 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     const sx = width / view.w, sy = height / view.h;
     const artToScreen = `matrix(${sx} 0 0 ${sy} ${-view.x * sx} ${-view.y * sy})`;
     for (const path of objects.querySelectorAll("path")) path.setAttribute("transform", artToScreen);
-    art.style.left = ((active.surround.left - view.x) / view.w) * 100 + "%";
-    art.style.top = ((active.surround.top - view.y) / view.h) * 100 + "%";
-    art.style.width = (active.surround.width / view.w) * 100 + "%";
-    art.style.height = ((active.surround.height / view.h) * 100) + "%";
-    if (active.film) {
-      for (const prop of ["left", "top", "width", "height"]) film.style[prop] = art.style[prop];
+    function place(el, rect) {
+      el.style.left = (rect.left - view.x) / view.w * 100 + "%";
+      el.style.top = (rect.top - view.y) / view.h * 100 + "%";
+      el.style.width = rect.width / view.w * 100 + "%";
+      el.style.height = rect.height / view.h * 100 + "%";
     }
+    place(art, active.surround);
+    if (active.film) place(film, active.filmPlate || active.surround);
     if (stroke) render();
+  }
+  function birdGlow() {
+    if (document.getElementById("wing-light")) return;
+    const defs = node("defs", {});
+    const filter = node("filter", { id: "wing-light", x: "-15%", y: "-15%", width: "130%", height: "130%", "color-interpolation-filters": "sRGB" });
+    const merge = node("feMerge", {});
+    for (const [radius, gain, color, result] of [[5, 2.8, "#e5a753", "gold"], [2, 2.1, "#fff3c5", "ivory"]]) {
+      filter.append(node("feGaussianBlur", { in: "SourceAlpha", stdDeviation: radius, result: "blur" }));
+      const transfer = node("feComponentTransfer", { in: "blur", result: "light" });
+      transfer.append(node("feFuncA", { type: "linear", slope: gain }));
+      filter.append(transfer, node("feFlood", { "flood-color": color }),
+        node("feComposite", { in2: "light", operator: "in", result }));
+      merge.append(node("feMergeNode", { in: result }));
+    }
+    // Keep the original wing ink visible in the middle of the soft falloff.
+    filter.append(merge, node("feComposite", { in2: "SourceAlpha", operator: "out" }));
+    defs.append(filter);
+    objects.prepend(defs);
   }
   function drawObject() {
     const o = active.object;
+    if (o.birds) birdGlow();
     // Disjoint wing marks share one calendar action and one keyboard stop.
     const d = o.birds
       ? o.birds.map(([x, y, rx, ry]) =>
