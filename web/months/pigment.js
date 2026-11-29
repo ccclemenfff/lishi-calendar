@@ -53,14 +53,14 @@ const paintingMaterials = {
     return ink + gold*eyes*(.10+.46*sweep)*pulse*vec3(.55,.48,.08);
   `,
   5: `
-    float travel = ease(.04,.72,t);
+    float travel = ease(.025,.39,t);
     float lip = clamp(camera.x+camera.z*.91,.54,.87);
-    vec2 bead = vec2(mix(.33,lip,travel),.543-.072*sin(travel*1.7));
-    if(t>.72) bead += vec2(.014,-.015)*ease(.72,.78,t)
-                       + vec2(.026,.17)*pow(ease(.76,.87,t),2.);
-    float scale = sin(PI*ease(0.,.89,t));
-    vec2 ground = role==0?vec2(lip+.04,.626):origin;
-    float age = role==0?ease(.79,1.,t):t;
+    float drop = ease(.39,.47,t);
+    float beadY = .543-.072*sin(travel*1.7);
+    vec2 bead = vec2(mix(.33,lip,travel) + .04*drop, mix(beadY,.63,drop*drop));
+    float scale = ease(0.,.065,t)*(1.-ease(.458,.477,t));
+    vec2 ground = vec2(lip+.04,.63);
+    float age = clamp((t-.47)/.50,0.,1.);
     vec2 delta = (uv-ground)*vec2(1.,2.9);
     float dist = length(delta);
     float ring = sin(145.*(dist-age*.48))*exp(-15.*abs(dist-age*.48))

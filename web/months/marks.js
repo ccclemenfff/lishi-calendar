@@ -43,7 +43,7 @@ function createPaintingMarks(canvas) {
   }
   function wakes(x, y, t, palette, size = 1) {
     for (let i = 0; i < 4; i++) {
-      const age = (t - i * 0.13) / 0.68;
+      const age = (t - i * 0.11) / 0.66;
       if (age <= 0 || age >= 1) continue;
       c.globalAlpha = Math.sin(age * Math.PI) * 0.72;
       const radius = (0.4 + age * 10.5) * size;
@@ -258,19 +258,21 @@ function createPaintingMarks(canvas) {
   function lotus(t, hasSurface) {
     if (role === 0) {
       const lip = Math.max(54, Math.min(87, view.x + view.w * .91));
-      const travel = ramp(0.04, 0.72, t) * (lip - 32) / 56;
+      const travel = ramp(0.025, 0.39, t) * (lip - 32) / 56;
       const at = along(midrib, travel);
       c.globalAlpha = 0.43 * Math.sin(t * Math.PI);
       const recent = [];
       for (let i = 0; i <= 12; i++) recent.push(along(midrib, Math.max(0, travel - 0.15 + (i * 0.15) / 12)));
       stroke(recent, "#b8d5a2", 0.19);
       c.globalAlpha = 1;
-      if (!hasSurface && t < 0.88) {
-        const y = at[1] + 16 * Math.pow(ramp(0.74, 0.87, t), 2);
+      if (!hasSurface && t < 0.47) {
+        const drop = ramp(0.39, 0.47, t);
+        at[0] += 4 * drop;
+        const y = mix(at[1], 63, drop * drop);
         dot(at[0], y, 0.81, "#578b78");
         dot(at[0] - 0.23, y - 0.31, 0.27, "#ecf0cf");
       }
-      wakes(lip + 4, 63, clamp((t - 0.73) / 0.38), "#c9dfc3");
+      wakes(lip + 4, 63, clamp((t - 0.47) / 0.50), "#c9dfc3");
       c.globalAlpha = ramp(0.7, 0.97, t) * 0.84;
       c.fillStyle = "#24544a";
       c.font = "2.7px KaiTi, STKaiti, serif";

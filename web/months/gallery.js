@@ -3,12 +3,11 @@
 function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reducedMotion }) {
   const frame = art.parentElement;
   const objects = frame.querySelector(".scene-objects");
-  const buttons = [...objects.querySelectorAll("[data-open]")];
-  const originals = buttons.map((button) => button.cloneNode(true));
+  const button = objects.querySelector('[data-open="calendar"]');
+  const original = button.cloneNode(true);
   const novemberBox = objects.getAttribute("viewBox");
   const root = document.documentElement;
   const svgNS = "http://www.w3.org/2000/svg";
-  const labels = { calendar: "月历", assistant: "通知助手", agenda: "事项" };
   const surfaceCanvas = document.createElement("canvas");
   const marksCanvas = document.createElement("canvas");
   for (const canvas of [surfaceCanvas, marksCanvas]) {
@@ -29,7 +28,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     2: 1780,
     3: 2000,
     4: 1460,
-    5: 2190,
+    5: 2850,
     6: 1700,
     7: 1750,
     8: 1680,
@@ -145,17 +144,13 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     art.style.height = ((active.surround.height / view.h) * 100) + "%";
     if (stroke) render();
   }
-  function drawObjects() {
-    buttons.forEach((button, i) => {
-      const o = active.objects[i],
-        role = button.dataset.open;
-      const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
-      button.setAttribute("aria-label", o.name + " · 打开" + labels[role]);
-      // Blur in viewport pixels, outside the transform that registers the path to the painting.
-      const light = node("g", { class: "object-light paint-halo", "aria-hidden": "true" });
-      light.append(node("path", { d: paintingRims[active.effect][i], "vector-effect": "non-scaling-stroke" }));
-      button.replaceChildren(node("path", { d, class: "paint-hit" }), light);
-    });
+  function drawObject() {
+    const o = active.objects[0];
+    const d = "M" + o.poly.map((p) => p.join(",")).join(" ") + "Z";
+    button.setAttribute("aria-label", o.name + " · 打开月历");
+    const light = node("g", { class: "object-light paint-halo", "aria-hidden": "true" });
+    light.append(node("path", { d: paintingRims[active.effect][0], "vector-effect": "non-scaling-stroke" }));
+    button.replaceChildren(node("path", { d, class: "paint-hit" }), light);
   }
   function show(next) {
     if (month === next) return;
@@ -176,10 +171,8 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       for (const key of ["paper", "ink", "accent", "light"]) root.style.removeProperty("--month-" + key);
       objects.setAttribute("viewBox", novemberBox);
       objects.removeAttribute("preserveAspectRatio");
-      buttons.forEach((b, i) => {
-        b.setAttribute("aria-label", originals[i].getAttribute("aria-label"));
-        b.replaceChildren(...[...originals[i].childNodes].map((n) => n.cloneNode(true)));
-      });
+      button.setAttribute("aria-label", original.getAttribute("aria-label"));
+      button.replaceChildren(...[...original.childNodes].map((n) => n.cloneNode(true)));
       return;
     }
     const id = String(month).padStart(2, "0");
@@ -193,7 +186,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     art.alt = active.title + "。" + active.alt;
     art.src = base;
     frame.append(surfaceCanvas, marksCanvas);
-    drawObjects();
+    drawObject();
     layout();
     const ready = () => {
       if (base !== locked || !active) return;
@@ -225,11 +218,10 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       openPane(role);
       return;
     }
-    const index = buttons.findIndex((button) => button.dataset.open === role);
-    if (!stroke || stroke.index !== index) begin(index);
+    if (!stroke) begin(0);
     const shot = stroke;
     const from = shot.t;
-    const length = duration[month] * (index === 0 ? 1 : 0.72);
+    const length = duration[month];
     panel.dataset.stage = "lifting";
     panel.querySelector(".workspace-content").inert = true;
     openPane(role, false);
@@ -239,7 +231,7 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
       if (shot !== stroke || !panel.open || panel.dataset.stage === "closing") return;
       shot.t = Math.min(1, from + (now - start) / length);
       render();
-      if (shot.t >= 0.92 && panel.dataset.stage === "lifting") showWorkspace();
+      if (shot.t >= (month === 5 ? 0.99 : 0.92) && panel.dataset.stage === "lifting") showWorkspace();
       if (shot.t < 1) playback = requestAnimationFrame(advance);
     }
     playback = requestAnimationFrame(advance);
@@ -255,57 +247,27 @@ function createMonthGallery({ scene, panel, art, openPane, showWorkspace, reduce
     stroke.tilt = Math.max(-1, Math.min(1, tilt));
     render();
   }
-  buttons.forEach((button, index) =>
-    button.addEventListener("pointerdown", (event) => {
-      if (!active || panel.open || !event.isPrimary || event.button !== 0 || reducedMotion.matches) return;
-      pointer = { index, at: pointInPainting(event) };
-      if (index !== 0) return;
-      grip = { id: event.pointerId, x: event.clientX, y: event.clientY, at: pointer.at };
-      if (month === 3 || month === 7) {
-        const start = performance.now();
-        function hold(now) {
-          if (!grip) return;
-          preview((now - start - 140) / duration[month]);
-          holdFrame = requestAnimationFrame(hold);
-        }
+  button.addEventListener("pointerdown", (event) => {
+    if (!active || panel.open || !event.isPrimary || event.button !== 0 || reducedMotion.matches) return;
+    if (month < 4 || month > 7) return;
+    pointer = { index: 0, at: pointInPainting(event) };
+    grip = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (month === 7) {
+      const start = performance.now();
+      function hold(now) {
+        if (!grip) return;
+        preview((now - start - 140) / duration[month]);
         holdFrame = requestAnimationFrame(hold);
       }
-    }),
-  );
+      holdFrame = requestAnimationFrame(hold);
+    }
+  });
   window.addEventListener("pointermove", (event) => {
-    if (!grip || grip.id !== event.pointerId || month === 3 || month === 7) return;
-    const dx = event.clientX - grip.x,
-      dy = event.clientY - grip.y;
+    if (!grip || grip.id !== event.pointerId || month === 7) return;
+    const dx = event.clientX - grip.x, dy = event.clientY - grip.y;
     if (!stroke && Math.hypot(dx, dy) < 7) return;
     const travel = Math.min(frame.clientWidth * 0.34, 210);
-    let distance;
-    switch (month) {
-      case 1:
-        distance = Math.hypot(dx, dy);
-        break; // Scatter the woodcut ink.
-      case 2:
-      case 5:
-      case 9:
-        distance = dx;
-        break; // Draw the sightline, dew, or ink.
-      case 4:
-        distance = Math.hypot(dx, dy);
-        break; // Brush the tail in an arc.
-      case 6:
-        distance = Math.abs(dx);
-        break; // Tilt the light from either side.
-      case 8:
-        distance = -dy + Math.abs(dx) * 0.35;
-        break; // Lift a gust along the rigging.
-      case 10:
-        distance = (dx + dy) / Math.SQRT2;
-        break; // Tension the diagonal seam.
-      case 12:
-        distance = (dx - dy) / Math.SQRT2;
-        break; // Trace the rising scroll.
-      default:
-        return;
-    }
+    const distance = month === 4 ? Math.hypot(dx, dy) : month === 6 ? Math.abs(dx) : dx;
     preview(distance / travel, (month === 6 ? dx : dy) / travel);
   });
   window.addEventListener("pointerup", (event) => {
