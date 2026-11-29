@@ -330,136 +330,54 @@ def aerostat(p):
     return frame
 
 
-def tower_bridge(p):
-    # The two Detroit Publishing plates are registered on the fixed stone towers.
-    # Landmarks below are in the raised-span detail, in native scan pixels.
-    def coordinates(points):
-        return (np.asarray(points) / 3 + [184 - 22, 153 - 20]) / [7.57, 5.34]
-
-    def screen(points):
-        return p.pts(coordinates(points)).astype("f4")
-
-    u = ((p.x * 7.57 + 22) - 184) * 3
-    v = ((p.y * 5.34 + 20) - 153) * 3
-    scan = np.asarray(Image.open(ART / "03-raised-span.webp").convert("RGB"))
-
-    def opened_at(x, y):
-        return cv2.remap(
-            scan,
-            x.astype("f4"),
-            y.astype("f4"),
-            cv2.INTER_LINEAR,
-            borderMode=cv2.BORDER_REPLICATE,
-        )
-
-    raised = opened_at(u, v)
-    roadway = [
-        (106, 473),
-        (199, 474),
-        (259, 477),
-        (350, 479),
-        (422, 481),
-        (515, 484),
-        (585, 484),
-        (660, 487),
-        (740, 493),
-        (733, 579),
-        (673, 562),
-        (581, 545),
-        (488, 531),
-        (355, 515),
-        (277, 524),
-        (186, 540),
-        (108, 552),
-    ]
-    aperture = (
-        cv2.GaussianBlur(
-            cv2.dilate(p.mask(coordinates(roadway)), np.ones((7, 7), np.uint8)),
-            (0, 0),
-            0.8,
-        )
-        / 255
+def medusa(p):
+    # Work in square units on the 900 × 540 plate. The bell's transverse folds
+    # run down and right; a positive depth follows the oral arms away from it.
+    angle = math.radians(40)
+    c, s = math.cos(angle), math.sin(angle)
+    # The displacement varies on the scale of the animal, not its fine ink lines.
+    # Invert it on a coarse mesh, then sample the engraved detail at full resolution.
+    nx, ny = (p.w + 7) // 8, (p.h + 7) // 8
+    x = cv2.resize((9 * p.x - 516).astype("f4"), (nx, ny), interpolation=cv2.INTER_AREA)
+    y = cv2.resize(
+        (5.4 * p.y - 168).astype("f4"), (nx, ny), interpolation=cv2.INTER_AREA
     )
-    # The companion print provides the real buildings behind the road. The near
-    # pier hides a small overlap where the two photographs both contain steel.
-    behind = opened_at(np.clip(572 - (u - 572) * 0.65, 210, 572), v + 2)
-    pier = p.sample(p.x, (153 + (603 + 0.18 * (v - 500)) / 3 - 20) / 5.34)
-    behind = blend(behind, pier, ease(586, 610, u))
-    ground = blend(raised, behind, ease(557, 601, u))
-    back = blend(p.img, ground, aperture)
+    across, depth = c * x + s * y, -s * x + c * y
 
-    # Each side exposes a broad deck plane and a narrower outside truss. Their
-    # shared edge follows the same hinge arc; the towers and elevated walkway stay fixed.
-    panels = [
-        # deck far hinge, far tip, near tip, near hinge
-        (
-            [(-34, 467), (310, 476), (353, 481), (59, 476)],
-            [(-63, 478), (158, 152), (245, 132), (-2, 477)],
-            False,
-        ),
-        (
-            [(59, 476), (353, 481), (353, 515), (59, 560)],
-            [(-2, 477), (245, 132), (256, 141), (78, 501)],
-            True,
-        ),
-        (
-            [(606, 473), (315, 477), (353, 481), (744, 498)],
-            [(611, 510), (463, 213), (563, 190), (757, 493)],
-            False,
-        ),
-        (
-            [(744, 498), (353, 481), (353, 515), (742, 578)],
-            [(757, 493), (563, 190), (575, 188), (726, 555)],
-            True,
-        ),
-    ]
-    surfaces = []
-    for closed, opened, side in panels:
-        a, b = screen(closed), screen(opened)
-        mask = np.zeros((p.h, p.w), np.uint8)
-        cv2.fillConvexPoly(mask, b.astype("i4"), 255, cv2.LINE_AA)
-        # In the raised trusses the real sky shows between the lattice bars.
-        density = 1 - ease(150, 201, np.float32(raised[:, :, 0]))
-        alpha = mask / 255 * (density if side else 0.12 + 0.88 * density)
-        surfaces.append((a, b, side, alpha.astype("f4")))
-
-    fixed = np.maximum(
-        (1 - ease(30, 35, u)), (1 - ease(106, 112, u)) * ease(423, 436, v)
-    )
-    fixed = np.maximum(fixed, ease(731, 736, u) * ease(494, 502, v))
+    def displacement(a, d, t):
+        # Keep the two distant specimens still. The long free ends curl sideways
+        # after the oral arms have already followed the stroke.
+        reach = (1 - ease(200, 285, np.abs(a))) * ease(-142, -78, d)
+        reach *= 1 - ease(155, 218, c * a - s * d)
+        rear = ((c * a - s * d + 395) / 78) ** 2 + ((s * a + c * d - 9) / 143) ** 2
+        reach *= ease(1, 2, rear)
+        lag = ease(22, 560, d)
+        phase = t - 0.31 * lag
+        squeeze = ease(0.035, 0.33, phase) * (1 - ease(0.34, 0.81, phase))
+        glide = 0.70 * ease(0.08, 0.51, phase) + 0.30 * ease(0.31, 0.94, phase)
+        bell = np.exp(-(((d - 2) / 100) ** 2))
+        crown = np.exp(-((a / 94) ** 2))
+        fold = -0.235 * a * squeeze * bell
+        arch = (0.35 * d - 7 * crown) * squeeze * bell
+        drag = ease(30, 270, d)
+        sway = drag * (
+            -24 * ease(0.11, 0.44, phase)
+            + 43 * ease(0.36, 0.79, phase)
+            - 15 * ease(0.72, 1.03, phase)
+        )
+        return reach * (fold + sway), reach * (arch - 55 * glide * (1 - 0.26 * lag))
 
     def frame(t):
-        if t <= 0:
+        if t == 0:
             return p.img
-        theta = math.radians(60)
-        drive = ease(0.025, 0.94, t)
-        rise = math.sin(theta * drive) / math.sin(theta)
-        retract = (1 - math.cos(theta * drive)) / (1 - math.cos(theta))
-        # Once the leaves clear the roadway its entire footprint comes from the
-        # opened photograph, including the masonry previously behind the near truss.
-        img = blend(back, raised, aperture * ease(0.74, 1, drive))
-        for a, b, side, alpha in surfaces:
-            dst = a + (b - a) * [retract, rise]
-            dst = dst.astype("f4")
-            # A bridge deck becomes edge-on during the lift. Two finite triangles
-            # keep the reverse projection bounded on both sides of that instant.
-            for ix in ([0, 1, 2], [0, 2, 3]):
-                clipped = np.zeros((p.h, p.w), np.uint8)
-                cv2.fillConvexPoly(clipped, np.int32(dst[ix]), 255, cv2.LINE_AA)
-                warp = cv2.getAffineTransform(b[ix], dst[ix])
-                ink = cv2.warpAffine(raised, warp, (p.w, p.h))
-                visible = cv2.warpAffine(alpha, warp, (p.w, p.h)) * (clipped / 255)
-                img = blend(img, ink, visible)
-            if side:
-                # At low elevation the original horizontal girder is visible first.
-                front = cv2.warpPerspective(
-                    p.img, cv2.getPerspectiveTransform(a, dst), (p.w, p.h)
-                )
-                side_mask = np.zeros((p.h, p.w), np.uint8)
-                cv2.fillConvexPoly(side_mask, np.int32(dst), 255, cv2.LINE_AA)
-                img = blend(img, front, side_mask / 255 * (1 - ease(0.02, 0.49, drive)))
-        img = blend(img, p.img, fixed)
-        return cv2.addWeighted(p.img, 1 - ease(0, 0.11, t), img, ease(0, 0.11, t), 0)
+        a, d = across, depth
+        for _ in range(4):
+            da, dd = displacement(a, d, t)
+            a, d = across - da, depth - dd
+        da, dd = a - across, d - depth
+        dx = cv2.resize(c * da - s * dd, (p.w, p.h), interpolation=cv2.INTER_CUBIC)
+        dy = cv2.resize(s * da + c * dd, (p.w, p.h), interpolation=cv2.INTER_CUBIC)
+        return p.sample(p.x + dx / 9, p.y + dy / 5.4)
 
     return frame
 
@@ -929,7 +847,7 @@ def volvelle(p):
 TAKES = {
     1: (winter, (-9, 0, 109, 152), 2.85),
     2: (aerostat, (27, -20, 100, 47), 2.72),
-    3: (tower_bridge, (17, 24, 60, 68), 2.83),
+    3: (medusa, (-18, -18, 87, 138), 2.74),
     8: (swell, (-19, -40, 116, 134), 2.98),
     9: (iris, (29, 17, 60, 40), 1.92),
     10: (geese, (14, 1, 99, 72), 2.98),

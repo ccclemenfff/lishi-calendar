@@ -45,6 +45,17 @@
 .scene[data-painting][data-loading] :is(.scene-art,.scene-objects) { visibility:hidden; }
 .scene[data-painting][data-stroke] .scene-objects { opacity:0; }
 .paint-hit { fill:transparent; stroke:transparent; stroke-width:9px; vector-effect:non-scaling-stroke; pointer-events:all; }
+.scene[data-painting="3"] {
+  --inscription-ink: var(--month-light);
+  --inscription-halo: #102c40;
+}
+.scene[data-painting="3"] .paint-halo {
+  stroke: var(--month-light);
+  filter: blur(5px) drop-shadow(0 0 9px #8bc0c8);
+}
+.scene[data-painting="3"] [data-open]:is(:hover, :focus-visible, :active) .paint-halo {
+  filter: blur(6px) drop-shadow(0 0 12px #b2e0df);
+}
 .paint-halo {
   pointer-events: none;
   opacity: .56;
