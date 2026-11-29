@@ -1,6 +1,7 @@
 "use strict";
 
 const itemIconPaths = {
+  history:"M3 11a9 9 0 1 1 2.4 7 M3 4v7h7 M12 7v5l3.5 2",
   details:"M3 4.5h18v15H3z M14 4.5v15 M16.5 9h2 M16.5 12h2",
   plan:"M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18 M7 15h3",
   deadline:"M5 21V4 M5 5c5-4 9 4 14 0v9c-5 4-9-4-14 0",

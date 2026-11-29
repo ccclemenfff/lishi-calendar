@@ -1,0 +1,116 @@
+.workspace-panel, #model-settings {
+  --control-size: 36px;
+  --control-radius: 11px;
+  --card-radius: 15px;
+}
+.workspace-panel .paper-control, .workspace-panel .filter-views button,
+.workspace-panel .calendar-modes button, .workspace-panel .item-edit,
+.workspace-panel .setting-chip, .workspace-panel .icon-action,
+.workspace-panel .composer-heading button, .workspace-panel .date-shortcuts button,
+.workspace-panel .date-endpoints button, .workspace-panel .trace-link,
+#item-actions-menu .setting-row, #model-settings button {
+  border-radius: var(--control-radius);
+}
+.workspace-panel .paper-control { min-height: var(--control-size); }
+.workspace-panel :is(.month-nav, .section-actions, .calendar-modes, .assistant-actions) > :is(button,a),
+#model-settings-open, #close-panel, #close-drawer, #send, #selected-day,
+.workspace-panel .composer-heading > button, #model-settings-close {
+  box-sizing: border-box; display: inline-grid; place-items: center;
+  width: var(--control-size); height: var(--control-size);
+  min-width: var(--control-size); min-height: var(--control-size);
+  padding: 0; border-radius: var(--control-radius);
+}
+.workspace-panel .month-nav #today { padding: 0; }
+.workspace-panel :is(.tag-chip, .deadline-mark) { border-radius: 7px; }
+.workspace-panel .agenda-item { border-radius: 9px; }
+.workspace-panel .agenda-item[data-selected] { box-shadow: inset 2px 0 var(--page-accent); }
+.workspace-panel :is(.draft-card, .bubble.user, .paper-popover),
+#item-composer, #message, #model-settings { border-radius: var(--card-radius); }
+#item-drawer { border-radius: var(--card-radius) 0 0 var(--card-radius); }
+#filter, #model-settings-form :is(input,select), .workspace-panel .property-body :is(input:not([type=checkbox]),textarea,select),
+.workspace-panel .inline-name, .workspace-panel .tag-inline-form input { border-radius: var(--control-radius); }
+.workspace-panel .paper-popover, #item-drawer {
+  background: color-mix(in srgb, var(--paper) 92%, var(--surface));
+}
+.workspace-panel input[type=checkbox] {
+  appearance: none; box-sizing: border-box; flex: none; display: inline-grid; place-content: center;
+  width: 14px; height: 14px; padding: 0; margin: 0; border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--page-accent) 62%, var(--paper));
+  background: color-mix(in srgb, var(--page-accent) 8%, var(--paper)); cursor: pointer;
+}
+.workspace-panel input[type=checkbox]:checked { background: var(--page-accent); border-color: var(--page-accent); }
+.workspace-panel input[type=checkbox]:checked::after {
+  content: ""; width: 6px; height: 3px; margin-top: -2px; border: solid #fff9ec;
+  border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg);
+}
+.completion-control { display: inline-grid; place-items: center; min-width: 25px; min-height: 26px; cursor: pointer; }
+.draft-heading { align-items: baseline; cursor: inherit; }
+label.draft-heading { cursor: pointer; }
+@media (forced-colors: active) {
+  .workspace-panel input[type=checkbox] { appearance: auto; }
+  .workspace-panel input[type=checkbox]::after { display: none; }
+}
+
+.calendar-day-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.item.calendar-summary {
+  display: flex; align-items: center; gap: 1px; width: fit-content;
+  max-width: min(100%, 28rem); min-width: 0; padding: 0; border: 0; border-radius: 10px;
+}
+.item.month-summary { padding-inline: 3px 8px; background: var(--page-wash); }
+.item.calendar-summary[data-selected] { box-shadow: none; }
+.summary-open {
+  display: flex; align-items: baseline; gap: .65rem; min-width: 0;
+  padding: 4px 3px; border: 0; border-radius: 7px; background: transparent; text-align: start;
+}
+.summary-open:hover { background: var(--page-wash); }
+.summary-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .86rem; line-height: 1.45; }
+.is-complete .summary-title { color: var(--muted); text-decoration: line-through; }
+.summary-time {
+  flex: none; color: var(--muted); font-size: .73rem; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.week-day { grid-template-columns: clamp(76px, 8vw, 102px) minmax(0, 1fr); align-items: center; padding-block: 2px; }
+.week-day-heading { display: flex; align-items: baseline; gap: .45rem; min-height: 32px; padding: 6px 3px; border-radius: 7px; }
+.week-day-heading span { font-size: .72rem; }
+.week-day-heading time { font-size: .91rem; }
+.week-empty { padding: 0 4px; font-size: .74rem; }
+.item.week-summary { max-width: 100%; }
+.week-summary .summary-open { min-height: 26px; gap: .55rem; }
+.week-summary .summary-title { font-size: .79rem; }
+.week-summary .summary-time { min-width: 3.1em; font-size: .7rem; }
+.week-summary[data-mark=due] .summary-time { color: var(--rust); }
+
+#chat-history {
+  position: fixed; inset: auto; box-sizing: border-box; margin: 0; padding: 10px;
+  width: min(325px, calc(100vw - 16px)); max-height: min(22rem, 62dvh);
+  overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: var(--card-radius);
+  color: var(--ink); background: var(--paper); box-shadow: 0 8px 32px #332a1826;
+}
+#history-title { margin: 2px 5px 7px; font: 600 1rem/1.45 var(--serif); }
+.history-empty { padding: 6px; color: var(--muted); font-size: .85rem; }
+.history-row, .history-edit { display: flex; align-items: center; gap: 3px; min-height: 38px; }
+.history-row + .history-row { border-top: 1px solid var(--line); }
+.history-row > button, .history-edit button { min-height: 32px; border: 0; border-radius: 9px; font-size: .82rem; }
+.history-row .icon-action { min-width: 32px; }
+.history-row .ui-icon { width: 15px; height: 15px; }
+.history-name, .history-question { flex: 1; min-width: 0; }
+.history-name { padding-inline: 8px; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.history-name[aria-current] { color: var(--page-accent); background: var(--page-wash); font-weight: 600; }
+.history-edit { width: 100%; }
+.history-edit input { flex: 1; min-width: 0; padding: 4px 8px; border-radius: 8px; background: var(--page-field); }
+.history-question { overflow-wrap: anywhere; font-size: .82rem; }
+.history-delete { color: var(--rust); }
+.thinking {
+  display: flex; width: fit-content; gap: 4px; align-items: center;
+  min-height: 26px; padding: 3px 11px; border-radius: 13px; background: var(--page-wash);
+}
+.thinking i { width: 4px; height: 4px; border-radius: 50%; background: var(--page-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .thinking i { animation: thinking-dot 1.2s ease-in-out infinite; }
+  .thinking i:nth-child(2) { animation-delay: .14s; }
+  .thinking i:nth-child(3) { animation-delay: .28s; }
+  @keyframes thinking-dot {
+    0%, 55%, 100% { transform: translateY(1px); opacity: .55; }
+    27% { transform: translateY(-3px); opacity: 1; }
+  }
+}

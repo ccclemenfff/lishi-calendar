@@ -24,6 +24,7 @@ const savedView = localStorage.getItem("lishi.view");
 let view = ["day", "all", "undated"].includes(savedView) ? savedView : "day";
 let calendarMode = localStorage.getItem("lishi.calendar-mode") === "week" ? "week" : "month";
 let items = [], busy = false, approving = false, retry = null, modelStatus = "";
+let managingChat = false;
 const tags = new Map(), pendingCompletion = new Set();
 let itemListRequest = 0;
 let session = localStorage.getItem("lishi.session") || crypto.randomUUID();
@@ -215,7 +216,7 @@ panel.addEventListener("click", event => {
 async function api(path, method = "GET", data) {
   const res = await fetch(path, {method, headers:data ? {"Content-Type":"application/json"} : {}, body:data ? JSON.stringify(data) : undefined, cache:"no-store"});
   const result = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(result.error || "请求失败（"+res.status+"）");
+  if (!res.ok) throw Object.assign(new Error(result.error || "请求失败（"+res.status+"）"), {status:res.status});
   return result;
 }
 let toastTimer;
@@ -402,31 +403,72 @@ function selectItem(id) {
     else row.removeAttribute("aria-current");
   }
 }
-function itemRow(item, surface, day) {
-  const row = el("div", undefined, `item ${item.kind} ${surface}-item`);
-  row.dataset.itemId = item.id;
-  row.tabIndex = 0;
-  row.setAttribute("role","group");
-  row.setAttribute("aria-label",item.title);
-  if (item.id === selectedItemId) { row.dataset.selected = ""; row.setAttribute("aria-current","true"); }
-  row.classList.toggle("is-complete", item.completed);
+function completionControl(item) {
+  const label = el("label", undefined, "completion-control");
   const check = el("input", undefined, "item-check");
   check.type = "checkbox";
   check.checked = item.completed;
   check.disabled = pendingCompletion.has(item.id);
   check.setAttribute("aria-label", (item.completed ? "恢复为未完成 · " : "完成 · ") + item.title);
   check.onchange = () => toggleCompletion(item, check);
+  label.append(check);
+  return label;
+}
+function calendarSummary(item, day, week = false) {
+  const row = el("div", undefined, "item calendar-summary" + (week ? " week-summary" : " month-summary"));
+  row.dataset.itemId = item.id;
+  row.classList.toggle("is-complete", item.completed);
+  if (item.id === selectedItemId) row.dataset.selected = "";
+  const types = marks(item, day);
+  const type = types.includes("due") ? "due" : types[0];
+  const start = {due:item.due, event:item.start, plan:item.planned_start}[type];
+  const stamp = start.slice(0,10) < day ? "跨日" : start.slice(11) || "全天";
+  const detail = [...itemTiming(item, day, types), types.includes("due") && "截止 " + item.due.replace("T", " ")].filter(Boolean).join(" · ");
+  const button = actionButton("", () => itemEditing.open(item, null, button), "summary-open");
+  button.title = item.title + " · " + detail;
+  button.setAttribute("aria-label", (item.completed ? "已完成 · " : "") + button.title + "，查看详情");
+  button.setAttribute("aria-controls", "item-drawer");
+  const title = el("span", item.title, "summary-title");
+  const time = el("span", !week && type === "due" ? "截止 " + stamp : stamp, "summary-time");
+  row.dataset.mark = type;
+  if (week) button.append(time, title);
+  else {
+    row.append(completionControl(item));
+    button.append(title, time);
+  }
+  row.append(button);
+  row.oncontextmenu = event => {
+    event.preventDefault(); selectItem(item.id);
+    itemEditing.context(item, button, event.clientX, event.clientY);
+  };
+  button.onkeydown = event => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault(); selectItem(item.id); itemEditing.context(item, button);
+    } else if (event.key === "F2") {
+      event.preventDefault(); itemEditing.open(item, null, button);
+      $("drawer-title").querySelector("button")?.click();
+    }
+  };
+  return row;
+}
+function itemRow(item, day) {
+  const row = el("div", undefined, `item ${item.kind} agenda-item`);
+  row.dataset.itemId = item.id;
+  row.tabIndex = 0;
+  row.setAttribute("role","group");
+  row.setAttribute("aria-label",item.title);
+  if (item.id === selectedItemId) { row.dataset.selected = ""; row.setAttribute("aria-current","true"); }
+  row.classList.toggle("is-complete", item.completed);
   const content = el("div", undefined, "item-content");
   const title = el("button", undefined, "item-name");
   title.append(el("strong", item.title));
   title.title = "点击改名";
   title.onclick = () => { itemEditing.select(item,row); itemEditing.rename(item, title); };
   content.append(title);
-  const inAgenda = surface === "agenda";
-  const timing = itemTiming(item, day, inAgenda ? ["event", "plan"] : marks(item, day));
-  const meta = [inAgenda && (item.kind === "event" ? "活动" : "任务"), ...timing, item.location].filter(Boolean);
+  const timing = itemTiming(item, day, ["event", "plan"]);
+  const meta = [item.kind === "event" ? "活动" : "任务", ...timing, item.location].filter(Boolean);
   if (meta.length) {
-    content.append(el("small", meta.join(" · "), surface === "calendar-day" ? "calendar-day-time" : undefined));
+    content.append(el("small", meta.join(" · ")));
   }
   if (item.due) {
     const due = el("span", undefined, "deadline-mark");
@@ -445,9 +487,9 @@ function itemRow(item, surface, day) {
   }, "item-edit");
   edit.setAttribute("aria-controls", "item-drawer");
   actions.append(edit);
-  row.append(check, content, actions);
+  row.append(completionControl(item), content, actions);
   row.onclick = event => {
-    if (event.target.closest("button,input")) return;
+    if (event.target.closest("button,label,input")) return;
     itemEditing.select(item,row);
     row.focus({preventScroll:true});
   };
@@ -489,7 +531,7 @@ function renderCalendarDay() {
   const list = el("ul", undefined, "calendar-day-list");
   for (const item of scheduled) {
     const row = el("li");
-    row.append(itemRow(item, "calendar-day", selected));
+    row.append(calendarSummary(item, selected));
     list.append(row);
   }
   detail.replaceChildren(list);
@@ -544,7 +586,7 @@ function renderWeek(date) {
     heading.append(button);
     column.append(heading);
     const scheduled = itemsOnDay(day);
-    if (scheduled.length) column.append(...scheduled.map(item => itemRow(item, "week", day)));
+    if (scheduled.length) column.append(...scheduled.map(item => calendarSummary(item, day, true)));
     else column.append(el("p", "暂无安排", "week-empty"));
     days.append(column);
   }
@@ -603,7 +645,7 @@ function renderList() {
   $("agenda-context").textContent = view==="day" ? weekdayText.format(day) + " · " + count : count;
   const active = [], completed = [];
   for (const item of subset) {
-    (item.completed ? completed : active).push(itemRow(item, "agenda", view === "day" ? agendaDay : ""));
+    (item.completed ? completed : active).push(itemRow(item, view === "day" ? agendaDay : ""));
   }
   $("items").replaceChildren(...active);
   $("completed-list").replaceChildren(...completed);
@@ -692,10 +734,8 @@ function draftCards(drafts) {
     const selectable = !draft.result && !draft.superseded;
     const heading = el(selectable && !direct ? "label" : "div", undefined, "draft-heading");
     if (selectable) {
-      const choice = el("input");
-      choice.type = "checkbox";
-      if (direct) choice.checked = true;
-      else heading.append(choice);
+      const choice = direct ? null : el("input");
+      if (choice) { choice.type = "checkbox"; heading.append(choice); }
       choices.push({choice, draft});
     }
     heading.append(el("strong", item.title));
@@ -730,15 +770,18 @@ function draftCards(drafts) {
   const label = direct ? (drafts[0].completion_change ? "确认完成" : "确认恢复待办") : (includesEdits ? "确认选中" : "添加选中事项");
   const confirm = el("button", label, "paper-control dark draft-confirm");
   confirm.disabled = !direct;
-  for (const {choice} of choices) choice.onchange = () => confirm.disabled = !choices.some(entry => entry.choice.checked);
+  const selectedDraftIds = () => choices.filter(({choice}) => !choice || choice.checked).map(({draft}) => draft.id);
+  for (const {choice} of choices) {
+    if (choice) choice.onchange = () => confirm.disabled = !selectedDraftIds().length;
+  }
   confirm.onclick = async () => {
-    if (busy || approving) return notify("请等当前操作完成后再确认。");
-    const ids = choices.filter(({choice}) => choice.checked).map(({draft}) => draft.id);
+    if (chatLocked()) return notify("请等当前操作完成后再确认。");
+    const ids = selectedDraftIds();
     if (!ids.length) return;
     approving = true;
     confirm.disabled = true;
-    $("send").disabled = $("new-chat").disabled = true;
-    for (const {choice} of choices) choice.disabled = true;
+    syncChatControls();
+    for (const {choice} of choices) if (choice) choice.disabled = true;
     try {
       const approved = await api(sessionPath() + "/drafts/approve", "POST", {draft_ids:ids});
       const overlaps = approved.flatMap(entry => entry.conflicts.map(other => other.title));
@@ -748,9 +791,9 @@ function draftCards(drafts) {
     } catch (error) { notify(error.message); }
     finally {
       approving = false;
-      $("send").disabled = $("new-chat").disabled = false;
+      syncChatControls();
       confirm.disabled = false;
-      for (const {choice} of choices) choice.disabled = false;
+      for (const {choice} of choices) if (choice) choice.disabled = false;
     }
   };
   group.append(confirm);
@@ -816,30 +859,51 @@ function renderHistory(rows) {
 }
 async function refreshChat() {
   const activeSession = session;
-  const rows = await api(sessionPath());
-  if (session === activeSession) renderHistory(rows);
+  try {
+    const rows = await api(sessionPath());
+    if (session === activeSession) renderHistory(rows);
+  } catch (error) {
+    if (error.status !== 410) throw error;
+    if (session === activeSession) activateChat(crypto.randomUUID(), []);
+  }
+}
+function chatLocked() { return busy || approving || managingChat; }
+function syncChatControls() {
+  $("history-open").disabled = $("new-chat").disabled = $("send").disabled = chatLocked();
+  $("message").readOnly = busy;
 }
 function setBusy(value) {
-  busy=value; $("send").disabled=value; $("new-chat").disabled=value; $("message").readOnly=value;
+  busy=value; syncChatControls();
   iconOnly($("send"),"send",value?"处理中…":"发送");
 }
+function activateChat(id, rows) {
+  session=id; localStorage.setItem("lishi.session",session);
+  retry=null; $("message").value=""; renderHistory(rows);
+}
+setupChatHistory();
 $("new-chat").onclick = () => {
-  session=crypto.randomUUID(); localStorage.setItem("lishi.session",session);
-  retry=null; $("message").value=""; renderHistory([]);
+  activateChat(crypto.randomUUID(), []);
+  $("message").focus();
 };
 $("message").onkeydown = e=>{
   if ((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!busy) {e.preventDefault();$("chat-form").requestSubmit();}
 };
 $("chat-form").onsubmit = async e=>{
   e.preventDefault(); const message=$("message").value.trim();
-  if (!message || busy || approving) return;
+  if (!message || chatLocked()) return;
   if (!retry || retry.message!==message) retry={request_id:crypto.randomUUID(),message};
   setBusy(true);
   const starter = $("messages").querySelector(".starter"); if (starter) starter.remove();
-  bubble("user",message); $("messages").scrollTop=$("messages").scrollHeight;
+  bubble("user",message);
+  const thinking = el("div", undefined, "thinking");
+  thinking.setAttribute("role", "status");
+  thinking.setAttribute("aria-label", "助手正在思考");
+  for (let i=0; i<3; i++) thinking.append(el("i"));
+  $("messages").append(thinking);
+  $("messages").scrollTop=$("messages").scrollHeight;
   try {
     const r=await api(sessionPath()+"/messages","POST",retry);
-    retry=null; $("message").value=""; bubble("assistant",r.reply,r.trace,r.drafts);
+    thinking.remove(); retry=null; $("message").value=""; bubble("assistant",r.reply,r.trace,r.drafts);
     if (r.drafts.some(draft => draft.replaces_id)) {
       await refreshChat().catch(() => notify("修订已保存，刷新可查看旧草稿的最新状态。"));
     }
@@ -859,7 +923,7 @@ $("chat-form").onsubmit = async e=>{
   } catch(err) {
     await refreshChat().catch(()=>{}); notify(err.message);
     $("model-status").textContent=err.message;
-  } finally {setBusy(false);}
+  } finally {thinking.remove(); setBusy(false);}
 };
 function updateModelStatus(status) {
   modelStatus = status.configured ? "已配置 · " + status.model : "助手未连接";
