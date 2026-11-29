@@ -186,7 +186,7 @@ const monthPaintings = {
     size: [2250,1347],
     focus: [43,39],
     width: 79,
-    safe: [26,5,64,71],
+    safe: [25,5,87,71],
     paper: "#f0e8d8",
     ink: "#383b35",
     accent: "#636e60",

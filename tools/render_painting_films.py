@@ -495,84 +495,60 @@ def swell(p):
         ((51.8, 25.2), (49.5, 55), 0.12),
     ]:
         p.line(mask, [a, b], 255, width)
-    # Preserve the original ink and shadows in the matte's fine rigging.
-    mask = cv2.GaussianBlur(mask, (0, 0), 0.55)
-    hole = cv2.dilate(np.uint8(mask > 9) * 255, np.ones((5, 5), np.uint8))
-    small = cv2.resize(p.img, None, fx=0.32, fy=0.32, interpolation=cv2.INTER_AREA)
-    bare = cv2.inpaint(
-        small, cv2.resize(hole, (small.shape[1], small.shape[0])), 5, cv2.INPAINT_TELEA
-    )
-    bare = cv2.resize(bare, (p.w, p.h), interpolation=cv2.INTER_CUBIC)
-    # Reconstruct coloured water beneath the keel, using local paint granulation.
-    water = p.sample(22.2 + (p.x % 8) * 0.39, 62.5 + (p.y - 62) * 0.76)
-    bare = blend(bare, water, ease(61, 68, p.y) * 0.85)
-    bare = blend(p.img, bare, hole / 255)
+    # A continuous displacement carries the entire vessel. Around its outline the
+    # painted sky and water stretch into the exposed space and back again.
+    distance = cv2.distanceTransform(np.uint8(mask < 96), cv2.DIST_L2, 5) / p.scale[0]
+    influence = np.float32(1 - ease(0, 12, distance))
     aspect = p.scale[0] / p.scale[1]
     cx, cy = 58.8, 65.2
-    depth = np.clip((p.y - 51) / 51, 0, 1.40)
+    depth = np.clip((p.y - 52) / 51, 0, 1.3)
     sea = (
-        ease(55, 69, p.y)
-        * ease(16, 27, p.x)
-        * (1 - ease(110, 118, p.x))
-        * (1 - ease(110, 132, p.y))
+        ease(54, 70, p.y)
+        * ease(15, 28, p.x)
+        * (1 - ease(108, 115, p.x))
+        * (1 - ease(110, 131, p.y))
     )
 
-    def wave(x, t):
-        phase = (x - 98 + 109 * t) / 66 * 2 * np.pi
-        return -4.45 * np.cos(phase) - 0.85 * np.cos(2 * phase + 0.38)
-
     def frame(t):
-        if t <= 0:
+        if t <= 0 or t >= 1:
             return p.img
-        env = ease(0, 0.16, t) * (1 - 0.39 * ease(0.74, 1, t))
-        bow = wave(78, t - 0.03)
-        stern = wave(37, t - 0.055)
-        pitch = np.arctan2((bow - stern) * env, 41 * aspect)
-        heave = (0.56 * bow + 0.44 * stern) * env
-        surge = 0.91 * np.sin(2 * np.pi * t * 1.72) * env
-        phase = (p.x - 98 + 109 * t + 10 * depth) / 66 * 2 * np.pi
-        dy = (
-            env
-            * sea
-            * (
-                3.7 * np.cos(phase)
-                + 0.78 * np.cos(phase * 2 + 0.7)
-                + 1.35 * np.sin(depth * 15 + phase * 0.54)
+        phase = ease(0, 1, t)
+        centre = 103 - 94 * phase
+        envelope = math.sin(math.pi * t) ** 0.85
+
+        def level(x):
+            return -4.45 * envelope * np.exp(-0.5 * ((x - centre) / 14.5) ** 2)
+
+        bow, stern = level(77), level(36)
+        angle = np.arctan2(bow - stern, 41 * aspect)
+        heave = 0.52 * bow + 0.48 * stern
+        surge = 0.65 * envelope * math.cos(math.pi * phase)
+        dx = (p.x - cx - surge) * aspect
+        dy = p.y - cy - heave
+        boat_x = cx + (math.cos(angle) * dx + math.sin(angle) * dy) / aspect - p.x
+        boat_y = cy - math.sin(angle) * dx + math.cos(angle) * dy - p.y
+        crest = np.exp(-0.5 * ((p.x - centre + 9 * depth) / 15.5) ** 2)
+        trough = np.exp(-0.5 * ((p.x - centre - 17 + 9 * depth) / 10.0) ** 2)
+        water_x = sea * envelope * (0.85 * crest - 0.48 * trough)
+        water_y = sea * envelope * (3.7 * crest - 1.45 * trough)
+        # Solve the inverse map in source coordinates, preserving rigid registration
+        # right to the inside of the hull, thin ropes and mast.
+        weight = influence
+        for _ in range(3):
+            src_x = p.x + water_x + weight * (boat_x - water_x)
+            src_y = p.y + water_y + weight * (boat_y - water_y)
+            mx = (src_x * p.scale[0] + p.origin[0]).astype("f4")
+            my = (src_y * p.scale[1] + p.origin[1]).astype("f4")
+            weight = cv2.remap(
+                influence, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
             )
-        )
-        dx = -env * sea * (0.45 + depth) * np.sin(phase)
-        mx = ((p.x + dx) * p.scale[0] + p.origin[0]).astype("f4")
-        my = ((p.y + dy) * p.scale[1] + p.origin[1]).astype("f4")
-        surf = cv2.remap(
-            bare, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
-        )
-        crest = 0.5 + 0.5 * np.cos(phase + depth * 17 + 0.45 * np.sin(p.x * 0.11))
-        surf = blend(
-            surf,
-            np.broadcast_to(np.float32([198, 225, 214]), surf.shape),
-            sea * env * (0.11 + 0.17 * depth) * crest**6,
-        )
-        surf = blend(
-            surf,
-            np.broadcast_to(np.float32([65, 118, 135]), surf.shape),
-            sea * env * 0.14 * (1 - crest) ** 3,
-        )
-        x = (p.x - cx - surge) * aspect
-        y = p.y - cy - heave
-        mx = (
-            (cx + (np.cos(pitch) * x + np.sin(pitch) * y) / aspect) * p.scale[0]
-            + p.origin[0]
-        ).astype("f4")
-        my = (
-            (cy - np.sin(pitch) * x + np.cos(pitch) * y) * p.scale[1] + p.origin[1]
-        ).astype("f4")
-        vessel = cv2.remap(
+        img = cv2.remap(
             p.img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
         )
-        a = cv2.remap(mask, mx, my, cv2.INTER_LINEAR) / 255
-        assembled = blend(surf, vessel, a)
-        return cv2.addWeighted(
-            p.img, 1 - ease(0, 0.12, t), assembled, ease(0, 0.12, t), 0
+        return blend(
+            img,
+            np.float32([208, 227, 211]),
+            0.13 * sea * envelope * crest**2 * (1 - weight),
         )
 
     return frame
@@ -681,113 +657,173 @@ def iris(p):
 
 
 def geese(p):
+    # Centres and support ellipses measured on a 1050 x 629 facsimile. The small
+    # diagonal flock and the larger, scattered birds above both banks are individual marks.
     birds = [
-        (19.8, 10),
-        (22, 12.3),
-        (23.1, 13.3),
-        (25.1, 14.7),
-        (26.5, 17.1),
-        (27.9, 18.5),
-        (32, 20.6),
-        (34.5, 21.6),
-        (37.4, 22.7),
-        (39.4, 23.9),
-        (40.8, 25.3),
-        (42.8, 26.9),
-        (44.6, 28.3),
-        (46.3, 29.3),
+        (208, 63, 12, 6),
+        (230, 78, 9, 5),
+        (244, 84, 11, 6),
+        (263, 93, 11, 7),
+        (279, 107, 11, 6),
+        (294, 116, 11, 6),
+        (336, 130, 10, 7),
+        (362, 136, 12, 6),
+        (392, 143, 11, 8),
+        (413, 151, 11, 6),
+        (431, 158, 11, 8),
+        (449, 170, 11, 7),
+        (469, 178, 11, 8),
+        (488, 184, 11, 6),
+        (580, 140, 13, 8),
+        (610, 183, 12, 7),
+        (550, 197, 13, 7),
+        (561, 211, 14, 8),
+        (593, 220, 14, 10),
+        (629, 199, 16, 8),
+        (616, 233, 15, 9),
+        (710, 249, 17, 10),
+        (624, 265, 17, 10),
+        (709, 269, 13, 10),
+        (667, 277, 12, 10),
+        (686, 282, 12, 9),
+        (753, 284, 14, 11),
+        (661, 299, 11, 10),
+        (697, 301, 13, 7),
+        (723, 305, 15, 7),
+        (779, 297, 12, 9),
+        (815, 298, 16, 7),
+        (758, 313, 12, 9),
+        (807, 370, 14, 8),
     ]
     gray = cv2.cvtColor(p.img, cv2.COLOR_RGB2GRAY)
     black = cv2.morphologyEx(
-        gray, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 17))
+        gray, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 19))
     )
-    mask = np.zeros_like(gray)
-    for x, y in birds:
-        zone = ((p.x - x) / 1.48) ** 2 + ((p.y - y) / 1.7) ** 2 < 1
-        mask[zone & (black > 7)] = 255
-    bare = cv2.inpaint(
-        p.img, cv2.dilate(mask, np.ones((3, 3), np.uint8)), 3, cv2.INPAINT_TELEA
-    )
+    masks = np.zeros_like(gray)
+    # Trees and calligraphy outside these tight ellipses stay on the paper.
+    for x, y, rx, ry in birds:
+        ellipse = ((p.x * 10.50 - x) / rx) ** 2 + ((p.y * 6.29 - y) / ry) ** 2 < 1
+        masks[ellipse & (black > 3)] = 255
+    erase = cv2.dilate(masks, np.ones((3, 3), np.uint8))
+    bare = cv2.inpaint(p.img, erase, 3, cv2.INPAINT_TELEA)
+    removed = np.maximum(0, bare.astype("f4") - p.img)
+    trees_x = [51, 55, 58, 61, 65, 68, 72, 75, 78, 80, 83, 86, 89, 91, 94, 100]
+    trees_y = [
+        64,
+        52,
+        49.1,
+        50.8,
+        51.5,
+        50,
+        49.1,
+        48,
+        48.3,
+        50.1,
+        50.4,
+        52.1,
+        60,
+        59.5,
+        63,
+        71,
+    ]
+    stamps = []
+    # Attribute overlapping support pixels to the nearest bird once.
+    labels = np.zeros_like(gray)
+    best = np.full_like(gray, 4, dtype="f4")
+    for i, (x, y, rx, ry) in enumerate(birds):
+        d = ((p.x * 10.50 - x) / rx) ** 2 + ((p.y * 6.29 - y) / ry) ** 2
+        nearer = d < best
+        labels[nearer] = i
+        best[nearer] = d[nearer]
+    for i, (x, y, rx, ry) in enumerate(birds):
+        box = p.pts(
+            [
+                (x / 10.5 - (rx + 4) / 10.5, y / 6.29 - (ry + 4) / 6.29),
+                (x / 10.5 + (rx + 4) / 10.5, y / 6.29 + (ry + 4) / 6.29),
+            ]
+        )
+        (l, top), (r, b) = box
+        patch = removed[top : b + 1, l : r + 1].copy()
+        patch *= (
+            (labels[top : b + 1, l : r + 1] == i) & (erase[top : b + 1, l : r + 1] > 0)
+        )[..., None]
+        ox, oy = (np.array([x / 10.5, y / 6.29]) * p.scale + p.origin) - [l, top]
+        stamps.append((patch, ox, oy))
 
     def frame(t):
         if t <= 0:
             return p.img
-        out = cv2.addWeighted(p.img, 1 - ease(0, 0.09, t), bare, ease(0, 0.09, t), 0)
-        silhouettes = out.copy()
-        for i, (x0, y0) in enumerate(birds):
-            lag = 0.055 * (13 - i) / 13
-            u = max(0, t - lag)
-            bank = ease(0.20, 0.73, u)
-            # Forward speed remains positive through the bank. Climb gently above the ridge.
-            x = x0 + (18.7 + (0.28 * i)) * u + 2.8 * bank
-            y = (
-                y0
-                + 2.6 * np.sin(u * np.pi * 1.15)
-                - 4.4 * bank
-                - 0.45 * u
-                + 0.26 * np.sin(u * 21 + i)
+        out = bare.copy()
+        for i, ((x, y, rx, ry), (patch, ox, oy)) in enumerate(zip(birds, stamps)):
+            x0, y0 = x / 10.5, y / 6.29
+            near = i >= 14
+            settle = near and i not in (14, 15, 17, 19, 21)
+            u = float(
+                np.clip(t * (1 + 0.12 * near) - 0.055 * ((i * 7) % 11) / 10, 0, 1)
             )
-            size = (0.85 + 0.29 * np.sin(i * 1.74)) * (
-                1 + 0.40 * ease(0, 0.46, u) - 0.25 * bank
-            )
-            flapping = 1 - ease(0.59, 0.84, u) * 0.94
-            phase = 2 * np.pi * (u * (4.08 + 0.10 * np.sin(i)) + i * 0.273)
-            lift = np.sin(phase) * flapping
-            wrist = np.sin(phase - 0.48) * flapping
-
-            # Long neck and trailing feet carry the forward axis. Far primaries
-            # foreshorten in the turn, while the near wing shows its full stroke.
-            def silhouette(pts, col, ox=x, oy=y, size=size):
-                p.poly(
-                    silhouettes,
-                    [(ox + dx * size, oy + dy * size) for dx, dy in pts],
-                    col,
+            run = 0.30 * u + 0.70 * ease(0, 1, u)
+            if settle:
+                end_x = min(91.8, x0 + 12.4 + (i % 4) * 1.2)
+                end_y = np.interp(end_x, trees_x, trees_y) + 4.8
+                if i == 33:
+                    end_x, end_y = 88.1, 65.8
+                x1 = x0 + (end_x - x0) * run
+                # A shallow initial glide, then an approach behind the treetops.
+                # Each bird keeps its forward speed and levels its wings on arrival.
+                y1 = y0 + (end_y - y0) * ease(0.09, 1, run) - 1.4 * np.sin(run * np.pi)
+            else:
+                x1 = x0 + (16.5 + (i % 6) * 0.8) * run
+                y1 = (
+                    y0
+                    - 3.4 * ease(0.18, 1, run)
+                    + 1.35 * np.sin(1.5 * np.pi * run + i * 0.04)
                 )
-
-            far = 0.73 - 0.31 * bank
-            silhouette(
-                [
-                    (-0.29, 0.03),
-                    (-0.58, -(0.68 + wrist * 0.66) * far),
-                    (-1.00, -(1.16 + lift * 1.43) * far),
-                    (-0.63, -(0.75 + lift * 0.96) * far),
-                    (-0.13, -(0.31 + wrist * 0.21) * far),
-                    (0.26, 0.06),
-                ],
-                (116, 105, 90),
+                y1 -= 1.35 * np.sin(i * 0.04) * (1 - run)
+            flap = np.sin(u * math.tau * (3.45 + 0.27 * (i % 4)) + i * 1.7)
+            start = ease(0, 0.13, u)
+            glide = 1 - 0.77 * ease(0.58, 0.90, u)
+            scale = 1 + 0.15 * np.sin(np.pi * run) - (0.27 if settle else 0.05) * run
+            tilt = (0.14 if settle else -0.10) * np.sin(np.pi * run)
+            stamp_x, stamp_y = np.array([x1, y1]) * p.scale + p.origin
+            pad = int(np.ceil(max(patch.shape[:2]) * 0.91)) + 2
+            l = max(0, int(stamp_x) - pad)
+            top = max(0, int(stamp_y) - pad)
+            r = min(p.w, int(stamp_x) + pad + 1)
+            b = min(p.h, int(stamp_y) + pad + 1)
+            if l >= r or top >= b:
+                continue
+            yy, xx = np.mgrid[top:b, l:r].astype("f4")
+            dx = (xx - stamp_x) / scale
+            dy = (yy - stamp_y) / scale
+            sx = dx * math.cos(tilt) + dy * math.sin(tilt)
+            sy = -dx * math.sin(tilt) + dy * math.cos(tilt)
+            wings = ease(0.13, 0.9, np.abs(sx) / max(ox, 1))
+            sy -= (
+                flap
+                * start
+                * glide
+                * wings
+                * (2.4 + (0.85 if near else 0))
+                * p.scale[1]
+                / 6.29
             )
-            silhouette(
-                [
-                    (-0.89, 0.21),
-                    (-0.53, 0.035),
-                    (-0.24, -0.10),
-                    (0.10, -0.095),
-                    (0.41, -0.14),
-                    (0.78, -0.26),
-                    (1.00, -0.25),
-                    (1.13, -0.18),
-                    (0.92, -0.15),
-                    (0.45, -0.03),
-                    (0.10, 0.17),
-                    (-0.35, 0.23),
-                ],
-                (95, 86, 74),
+            ink = cv2.remap(
+                patch, (ox + sx).astype("f4"), (oy + sy).astype("f4"), cv2.INTER_LINEAR
             )
-            silhouette(
-                [
-                    (-0.40, 0.09),
-                    (-0.55, 0.32 + wrist * 0.59),
-                    (-0.82, 0.59 + lift * 1.24),
-                    (-0.91, 0.76 + lift * 1.34),
-                    (-0.60, 0.60 + lift * 0.86),
-                    (-0.21, 0.45 + wrist * 0.40),
-                    (0.17, 0.10),
-                ],
-                (99, 90, 77),
+            opacity = 1 + 0.25 * start
+            if settle:
+                paper_y = (yy - p.origin[1]) / p.scale[1]
+                horizon = np.interp((xx - p.origin[0]) / p.scale[0], trees_x, trees_y)
+                if i == 33:
+                    horizon = np.maximum(horizon, 61.4)
+                # Original dark twigs occlude ink sooner than the lighter gaps.
+                canopy = ease(horizon - 0.35, horizon + 2.35, paper_y)
+                opacity = opacity * (1 - start * canopy)
+            tile = out[top:b, l:r]
+            tile[:] = np.uint8(
+                np.clip(tile - ink * np.asarray(opacity)[..., None], 0, 255)
             )
-        return cv2.addWeighted(
-            out, 1 - 0.92 * ease(0, 0.09, t), silhouettes, 0.92 * ease(0, 0.09, t), 0
-        )
+        return out
 
     return frame
 
@@ -816,9 +852,9 @@ TAKES = {
     1: (winter, (-9, 0, 109, 152), 2.85),
     2: (aerostat, (27, -20, 100, 47), 2.72),
     3: (specimen, (-20, 10, 104, 120), 2.58),
-    8: (swell, (-19, -40, 116, 134), 2.85),
+    8: (swell, (-19, -40, 116, 134), 2.98),
     9: (iris, (29, 17, 60, 40), 1.92),
-    10: (geese, (14, 1, 81, 39), 2.82),
+    10: (geese, (14, 1, 99, 72), 2.98),
     12: (volvelle, (10, 27, 91, 86), 2.46),
 }
 
