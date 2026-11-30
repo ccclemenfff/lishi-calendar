@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 from uuid import UUID
 
-from flask import Flask, Response, abort, jsonify, request, send_file
+from flask import Flask, Response, abort, jsonify, request
 from agent import ModelError, TurnConflict, complete, fetch_page, model_config, run_turn
 from calendar_store import all_items, all_tags, connect, delete_item, history, initialize, save_item, save_tag
 from icalendar_export import build_calendar
@@ -36,7 +36,7 @@ def create_app(database=None, model_call=complete, page_reader=fetch_page):
 
     @app.get("/art")
     def art():
-        return send_file(ROOT / "立石-宽碑修订.png")
+        return app.send_static_file("months/paintings/11-stele.png")
 
     @app.get("/api/status")
     def status():

@@ -33,7 +33,7 @@ const sessionPath = () => "/api/sessions/"+session;
 const timeLabels = {due:"截止",start:"活动开始",end:"活动结束",planned_start:"计划开始",planned_end:"计划结束"};
 const monthScenes = {
   11: {
-    src: "/art",
+    src: $("scene-art").getAttribute("src"),
     alt: "《立石》，五人合力抬起刻有圆环与点阵的石碑",
     size: [1678, 937],
     liftClip: "/assets/lever-stroke.webm?v=2"
